@@ -12647,7 +12647,7 @@ class FC {
           pop = rm ? 1 : 1 + Math.max(0, 1 - age / (l.crit ? 0.16 : 0.1)) * (l.crit ? 1.1 : 0.55),
           out = l.life < 0.18 ? 0.6 + (l.life / 0.18) * 0.4 : 1,
           w = pop * out * (l.crit ? 1.12 : 1),
-          big = Number(l.text.replace(/[^0-9]/g, "")) >= 100;
+          big = l._big ?? (l._big = Number(String(l.text).replace(/[^0-9]/g, "")) >= 100);
         (i.globalAlpha = Math.min(1, l.life * 5)),
           i.save(),
           i.translate(l.x, l.y),
@@ -12659,9 +12659,15 @@ class FC {
           (i.lineWidth = l.crit ? 5 : 3.5),
           i.strokeText(l.text, 0, 0);
         if (l.crit) {
-          const gr = i.createLinearGradient(0, -22, 0, 4);
-          gr.addColorStop(0, "#fff3c4"), gr.addColorStop(0.45, "#ffc21a"), gr.addColorStop(1, "#ff7a1a");
-          (i.fillStyle = gr), age < 0.25 && !rm && ((i.shadowColor = "#ff7a1acc"), (i.shadowBlur = 14));
+          // Leistung: Verlauf einmal anlegen und wiederverwenden, kein shadowBlur
+          let gr = this._critGr;
+          if (!gr || this._critGrCtx !== i)
+            (gr = this._critGr = i.createLinearGradient(0, -22, 0, 4)),
+              (this._critGrCtx = i),
+              gr.addColorStop(0, "#fff3c4"),
+              gr.addColorStop(0.45, "#ffc21a"),
+              gr.addColorStop(1, "#ff7a1a");
+          i.fillStyle = gr;
         } else i.fillStyle = l.color;
         i.fillText(I18N.tr(l.text), 0, 0), i.restore();
       }),
@@ -15067,6 +15073,9 @@ Object.assign(window, {
     world: { covers: FA, resolveCover: HA, sweptCover: PA },
     ark: { ARK, ARKDEF, NATDEF, natFloor, load: arkLoad, activate: arkActivate, clamp: arkClamp, inside: arkInside, get inner() { return [ARX, ARY]; } },
     cut: Kg,
+    unl: UNL,
+    i18n: I18N,
+    setLang,
     get updater() {
       return jg;
     },

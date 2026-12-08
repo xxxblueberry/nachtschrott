@@ -968,3 +968,47 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-eyebrow { font-size: 
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-sub { font-size: max(13px, calc(13px / var(--nk, 1))) !important; letter-spacing: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-sname { font-size: max(14px, calc(14px / var(--nk, 1))) !important; }
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-chip { font-size: max(15px, calc(14px / var(--nk, 1))) !important; }
+
+/* Leistung: im Kampf und in Overlays über dem Spielfeld keine Unschärfe-Filter */
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *,
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *::before,
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Werkstatt am Handy (Querformat): größere Schrift, Wertetafel nur über den Reiter „Werte“ */
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw {
+  --kf: calc(14px / var(--nk, 0.54));
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw :is(.nw-tagline, .nw-help, .nw-kind, .nw-tab, .nw-none, .nw-more, .nw-sub, .nw-tier, .nw-lockseal) {
+  font-size: var(--kf) !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.02em !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-tag h3 {
+  font-size: calc(var(--kf) * 1.05) !important;
+  line-height: 1.05 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-tag :is(span, b, p, small) {
+  font-size: var(--kf) !important;
+  line-height: 1.02 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-reroll :is(span, small) {
+  font-size: var(--kf) !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-board {
+  display: none !important;
+}
+
+/* Talentbaum, Levelaufstieg und HUD am Handy: mindestens 14 px */
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) :is(.tb-eyebrow, .tb-rowlabel, .tb-tip, .tb-learn, .tb-key, .tb-screen li, .nl-sub, .nl-btn) {
+  font-size: calc(14px / var(--nk, 0.54)) !important;
+  line-height: 1.1 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .tb-key i {
+  font-size: 1em !important;
+}
+#ui:not(#_):not(#__):not(#___) .nh :is(em.nh-lv, .nh-slot small) {
+  font-size: max(14px, calc(14px / var(--nhk, 1))) !important;
+}

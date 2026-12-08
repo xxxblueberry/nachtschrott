@@ -12647,7 +12647,7 @@ class FC {
           pop = rm ? 1 : 1 + Math.max(0, 1 - age / (l.crit ? 0.16 : 0.1)) * (l.crit ? 1.1 : 0.55),
           out = l.life < 0.18 ? 0.6 + (l.life / 0.18) * 0.4 : 1,
           w = pop * out * (l.crit ? 1.12 : 1),
-          big = Number(l.text.replace(/[^0-9]/g, "")) >= 100;
+          big = l._big ?? (l._big = Number(String(l.text).replace(/[^0-9]/g, "")) >= 100);
         (i.globalAlpha = Math.min(1, l.life * 5)),
           i.save(),
           i.translate(l.x, l.y),
@@ -12659,9 +12659,15 @@ class FC {
           (i.lineWidth = l.crit ? 5 : 3.5),
           i.strokeText(l.text, 0, 0);
         if (l.crit) {
-          const gr = i.createLinearGradient(0, -22, 0, 4);
-          gr.addColorStop(0, "#fff3c4"), gr.addColorStop(0.45, "#ffc21a"), gr.addColorStop(1, "#ff7a1a");
-          (i.fillStyle = gr), age < 0.25 && !rm && ((i.shadowColor = "#ff7a1acc"), (i.shadowBlur = 14));
+          // Leistung: Verlauf einmal anlegen und wiederverwenden, kein shadowBlur
+          let gr = this._critGr;
+          if (!gr || this._critGrCtx !== i)
+            (gr = this._critGr = i.createLinearGradient(0, -22, 0, 4)),
+              (this._critGrCtx = i),
+              gr.addColorStop(0, "#fff3c4"),
+              gr.addColorStop(0.45, "#ffc21a"),
+              gr.addColorStop(1, "#ff7a1a");
+          i.fillStyle = gr;
         } else i.fillStyle = l.color;
         i.fillText(I18N.tr(l.text), 0, 0), i.restore();
       }),
@@ -15190,7 +15196,106 @@ const I18N_DE_EN = {
 "Ernte": "Harvest",
 "Regeneration": "Healing",
 "Kritchance": "Crit chance",
-"Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.": "Same stats add up. Speed and damage multiply with the base. Armor: damage × 100 / (100 + 5 × armor). Crit: ×2. Life steal only on real direct damage: max 1 HP per hit, max 2 % of max HP per second for all weapons (at most 3 HP/s). Scratch: max 5 stacks, 3 s; bounces: max 5, lightning jumps: max 12, projectiles: max 12. Explosion chains: max 2 steps. Status effects do not cause life steal, crits or scratches."
+"Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.": "Same stats add up. Speed and damage multiply with the base. Armor: damage × 100 / (100 + 5 × armor). Crit: ×2. Life steal only on real direct damage: max 1 HP per hit, max 2 % of max HP per second for all weapons (at most 3 HP/s). Scratch: max 5 stacks, 3 s; bounces: max 5, lightning jumps: max 12, projectiles: max 12. Explosion chains: max 2 steps. Status effects do not cause life steal, crits or scratches.",
+"+18 % Angriffstempo": "+18 % attack speed",
+"+9 % Bewegung": "+9 % speed",
+"+50 Sammelradius": "+50 pickup range",
+"+6 % Lebensklau": "+6 % life steal",
+"+4 Kratzer, stapelt bis 5": "+4 scratch, stacks up to 5",
+"+1 Blitzsprung": "+1 lightning jump",
+"+1 Abpraller": "+1 bounce",
+"Wirtschaft · stapelbare Wellenernte": "Economy · stacking wave harvest",
+"+25 % Technik": "+25 % tech",
+"Bodo Bolz": "Bodo Bolt",
+"Bewegung & Ausweichen": "Moving & dodging",
+"Dauerfeuer · Schnellfeuer": "Rapid fire",
+"Schrot · Nahkampf-Wumms": "Pellets · close-up boom",
+"Anlaufen · Mini-Gatling": "Spin-up · mini cannon",
+"Ausweichsprint · stapelbar bis 3 Ladungen": "Dodge dash · up to 3 charges",
+"+35 % Giftschaden": "+35 % poison damage",
+"Schleimspritze & Ansteckungsketten": "Slime Squirter & slime chains",
+"Schleimspritze & Ansteckungen": "Slime Squirter & slime spread",
+"DEINE ERSTE NACHTSCHICHT.": "YOUR FIRST NIGHT SHIFT.",
+"Dampfventile · rote Vorwarnung": "Steam vents · red warning",
+"Druckventile · rote Vorwarnung": "Pressure vents · red warning",
+"Glutventile · rote Vorwarnung": "Hot vents · red warning",
+"Sprengstellen · rote Vorwarnung": "Blast spots · red warning",
+"Unbekanntes Spielstandformat.": "Unknown save format.",
+"TIEFE": "DEPTH",
+"SALVENRING": "BULLET RING",
+"BODENBRUCH": "GROUND CRACK",
+"ANSTURM": "RUSH",
+"Neuer Stern!": "New star!",
+"eingepackt!": "packed!",
+"Mutation erwacht:": "Mutation awakened:",
+"LP · +": "HP · +",
+"AUS": "OFF",
+"ERFAHRUNG": "XP",
+"LEER": "EMPTY",
+"BEREIT": "READY",
+"LINKS ZIEHEN ZUM BEWEGEN": "DRAG LEFT TO MOVE",
+"· ZUR HELLEN MARKIERUNG": "· GO TO THE BRIGHT MARK",
+"SCHROTTSTURM ZIEHT AB": "SCRAP STORM IS OVER",
+"NEU": "NEW",
+"VORRAT · ▱": "STOCK · ▱",
+"PHASENSCHUTZ ·": "PHASE SHIELD ·",
+"ANGRIFF AUSWEICHEN": "DODGE THE ATTACK",
+"· AUSWEICHEN": "· DODGE",
+"SPEZIALANGRIFF · PANZERUNG AKTIV": "SPECIAL ATTACK · ARMOR ON",
+"PANZERUNG · −25 % TREFFERSCHADEN": "ARMOR · −25 % DAMAGE",
+"AUFTAKT": "OPENING",
+"ESKALATION": "ESCALATION",
+"Profitiert davon:": "Helps:",
+"LEVELAUFSTIEG": "LEVEL UP",
+"KEIN ZEITLIMIT": "NO TIME LIMIT",
+"AUFGEWERTET": "UPGRADED",
+"AUFWERTUNG": "UPGRADE",
+"KAUF ABGESCHLOSSEN": "BOUGHT",
+"GEKAUFT": "BOUGHT",
+"ARSENAL VOLL": "ARSENAL FULL",
+"AUFWERTEN": "UPGRADE",
+"KAUFEN": "BUY",
+"GEGENSTAND": "ITEM",
+"PASSIV ·": "PASSIVE ·",
+"GEHALTEN": "HELD",
+"Verkaufen +": "Sell +",
+"SPIELER": "PLAYER",
+"? REGELN": "? RULES",
+"WAFFEN": "WEAPONS",
+"WERTE": "STATS",
+"SCHLIESSEN ×": "CLOSE ×",
+"% Wellenheilung · Mutationen bleiben erhalten.": "% wave healing · mutations stay.",
+"WERKSTATT": "SHOP",
+"KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN": "NO TIME LIMIT · BUILD YOUR TOOLBOX",
+"FEUERKRAFT": "FIREPOWER",
+"PANZERUNG": "ARMOR",
+"NACHTSCHROTT / WERKSTATT": "NACHTSCHROTT / TALENTS",
+"TALENTBAUM": "TALENT TREE",
+"VOLL ERLERNT": "FULLY LEARNED",
+"PUNKT": "POINT",
+"PUNKTE": "POINTS",
+"ERLERNEN ·": "LEARN ·",
+"Voraussetzung:": "Needs:",
+"Startpunkt · keine Voraussetzung": "Start point · no needs",
+"Kosten:": "Cost:",
+"Risiko → ▱": "Risk → ▱",
+"HERAUSFORDERUNG ANNEHMEN ↗": "TAKE THE CHALLENGE ↗",
+"Erst mal durchatmen.": "Take a breath first.",
+"% des maximalen Lebens heilen.": "% of max health healed.",
+"Sicher → Heilung + ▱": "Safe → healing + ▱",
+"MUTATION / EINZIGARTIG": "MUTATION / UNIQUE",
+"MUTATION ERWECKEN ↗": "AWAKEN MUTATION ↗",
+"Altmetall. Neue Natur.": "Old metal. New nature.",
+"Sicherung exportiert.": "Backup exported.",
+"WAFFEN-CHANCEN": "WEAPON ODDS",
+"Exportiert (Datei + Zwischenablage)": "Exported (file + clipboard)",
+"Schrottsturm": "Scrap storm",
+"Zielen": "Aim",
+"Sprint-Aufladung": "dash recharge",
+"Weitblick-Linse": "Far-Sight Lens",
+"sehr hoch": "very high",
+"stapelbar": "stacks",
+"NEUE MÖGLICHKEITEN": "NEW OPTIONS"
 };
 // Sanftere deutsche Anzeigenamen (interne Namen bleiben gleich)
 const I18N_SOFT_DE = {"Blutmond": "Roter Mond", "Schlächter": "Raufbold"};
@@ -15361,6 +15466,11 @@ const I18N = {
   },
   frag: null,
   fragFor(D) {
+    // Großgeschriebene Varianten (z. B. „PASSIV · RÜCKSTOSS“) mit abdecken
+    for (const k of Object.keys(D)) {
+      const u = k.toUpperCase();
+      u !== k && !(u in D) && /[a-zäöüß]/.test(k) && (D[u] = String(D[k]).toUpperCase());
+    }
     const keys = Object.keys(D).filter((k) => k.length >= 4 && !k.includes("#") && /[A-Za-zÄÖÜäöüß]/.test(k)).sort((a, b) => b.length - a.length);
     const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return keys.length ? new RegExp("(?<![\\p{L}])(?:" + keys.map(esc).join("|") + ")(?![\\p{L}])", "gu") : null;
@@ -16184,6 +16294,9 @@ Object.assign(window, {
     world: { covers: FA, resolveCover: HA, sweptCover: PA },
     ark: { ARK, ARKDEF, NATDEF, natFloor, load: arkLoad, activate: arkActivate, clamp: arkClamp, inside: arkInside, get inner() { return [ARX, ARY]; } },
     cut: Kg,
+    unl: UNL,
+    i18n: I18N,
+    setLang,
     get updater() {
       return jg;
     },
@@ -29409,6 +29522,50 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-eyebrow { font-size: 
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-sub { font-size: max(13px, calc(13px / var(--nk, 1))) !important; letter-spacing: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-sname { font-size: max(14px, calc(14px / var(--nk, 1))) !important; }
 body[data-ns="flat"] #ui:not(#_):not(#__):not(#k1) .nw .nw-chip { font-size: max(15px, calc(14px / var(--nk, 1))) !important; }
+
+/* Leistung: im Kampf und in Overlays über dem Spielfeld keine Unschärfe-Filter */
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *,
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *::before,
+body:is([data-screen="combat"],[data-screen="level"],[data-screen="shop"],[data-screen="pause"]) *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Werkstatt am Handy (Querformat): größere Schrift, Wertetafel nur über den Reiter „Werte“ */
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw {
+  --kf: calc(14px / var(--nk, 0.54));
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw :is(.nw-tagline, .nw-help, .nw-kind, .nw-tab, .nw-none, .nw-more, .nw-sub, .nw-tier, .nw-lockseal) {
+  font-size: var(--kf) !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.02em !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-tag h3 {
+  font-size: calc(var(--kf) * 1.05) !important;
+  line-height: 1.05 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-tag :is(span, b, p, small) {
+  font-size: var(--kf) !important;
+  line-height: 1.02 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-reroll :is(span, small) {
+  font-size: var(--kf) !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nw .nw-board {
+  display: none !important;
+}
+
+/* Talentbaum, Levelaufstieg und HUD am Handy: mindestens 14 px */
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) :is(.tb-eyebrow, .tb-rowlabel, .tb-tip, .tb-learn, .tb-key, .tb-screen li, .nl-sub, .nl-btn) {
+  font-size: calc(14px / var(--nk, 0.54)) !important;
+  line-height: 1.1 !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .tb-key i {
+  font-size: 1em !important;
+}
+#ui:not(#_):not(#__):not(#___) .nh :is(em.nh-lv, .nh-slot small) {
+  font-size: max(14px, calc(14px / var(--nhk, 1))) !important;
+}
 </style>
 <style>:root{--tb-bg:url(assets/img/a170-6b9b1eb2.webp);--tb-kreide:url(assets/img/a141-b0c8777b.webp);--tb-siegel:url(assets/img/a142-1fa33e23.webp);--tb-schrott0:url(assets/img/a143-567b71c5.webp);--tb-schrott1:url(assets/img/a144-428eec97.webp)}</style><style>:root{--mn-bg:url(assets/img/a177-1d8382cc.webp);--ns-ink:url(assets/img/a146-d3c632a4.webp);--ns-siegel2:url(assets/img/a147-e89503f8.webp);--ns-karte:url(assets/img/a148-8118a2c3.webp);--ns-stamp:url(assets/img/a149-2859c7fe.webp);--ns-hudicons:url(assets/img/a150-43f06521.webp);--ws-bg:url(assets/img/a151-ec56701e.webp);--ws-tag:url(assets/img/a152-ca3fbc4a.webp);--ws-brett:url(assets/img/a153-743c169d.webp)}</style>
 </head><body><canvas id="game"></canvas><div id="ui"></div><script id="font-licenses" type="application/json">{"Spiel": "Originalcode und prozedurale Grafik/Musik: MIT. Copyright (c) 2026 Nachtschrott contributors. MIT License\n\nCopyright (c) 2026 Nachtschrott contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n", "Barlow Condensed": "Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Sora": "Sora – Überschriften, Namen, Zahlen (Copyright 2019 The Sora Project Authors, https://github.com/sora-xor/sora-font). SIL Open Font License 1.1, über @fontsource/sora 5.3.0.\n\nCopyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Figtree": "Figtree – Fließtext, Beschriftungen (Copyright 2022 The Figtree Project Authors, https://github.com/erikdkennedy/figtree). SIL Open Font License 1.1, über @fontsource/figtree 5.3.0.\n\nCopyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"}</script></body></html>

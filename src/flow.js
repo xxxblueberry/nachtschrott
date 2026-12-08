@@ -164,6 +164,11 @@ const I18N = {
   },
   frag: null,
   fragFor(D) {
+    // Großgeschriebene Varianten (z. B. „PASSIV · RÜCKSTOSS“) mit abdecken
+    for (const k of Object.keys(D)) {
+      const u = k.toUpperCase();
+      u !== k && !(u in D) && /[a-zäöüß]/.test(k) && (D[u] = String(D[k]).toUpperCase());
+    }
     const keys = Object.keys(D).filter((k) => k.length >= 4 && !k.includes("#") && /[A-Za-zÄÖÜäöüß]/.test(k)).sort((a, b) => b.length - a.length);
     const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return keys.length ? new RegExp("(?<![\\p{L}])(?:" + keys.map(esc).join("|") + ")(?![\\p{L}])", "gu") : null;
