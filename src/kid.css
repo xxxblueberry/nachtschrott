@@ -1129,3 +1129,9 @@ body[data-motion="reduced"] #rotate-hint .rot-dev { animation: none; transform: 
 /* Sprint-Schuh bleibt immer sichtbar – auch während der Abklingzeit (eigene Ebene über allem im Knopf) */
 body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab .nh-shoe { position: relative !important; z-index: 3 !important; opacity: 1 !important; visibility: visible !important; filter: none !important; transform: translateZ(0); }
 body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab.on-cooldown .nh-shoe { opacity: 1 !important; }
+
+/* Erfahrung: nur noch ein dünner Regenbogen-Balken ganz oben über die volle Breite (kein XP-Text mehr im HUD) */
+body #ui:not(#_):not(#__) .nh .xp-top { position: absolute !important; left: 0 !important; right: 0 !important; top: 0 !important; height: 5px !important; z-index: 3 !important; background: rgba(8, 7, 6, 0.55) !important; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45) !important; pointer-events: none !important; overflow: hidden !important; }
+body #ui:not(#_):not(#__) .nh .xp-top > i { position: absolute !important; left: 0 !important; top: 0 !important; bottom: 0 !important; width: 0; opacity: 0.88 !important; background: linear-gradient(90deg, #d9534a 0%, #e8913f 17%, #e3cb55 33%, #6fbf73 50%, #4aa9d6 67%, #7d6fd6 83%, #c363b3 100%) 0 0 / 100% 100% no-repeat !important; transition: width 0.18s ease-out; }
+body #ui:not(#_):not(#__) .nh .xp-top.feel-xp > i { animation: xp-top-pop 0.26s ease-out; }
+@keyframes xp-top-pop { 0% { filter: brightness(1.7) saturate(1.2); } 100% { filter: brightness(1) saturate(1); } }

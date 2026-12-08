@@ -13741,7 +13741,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -13767,7 +13767,7 @@ class wC {
         (f || ku !== c.ul) && ((c.ul = ku), i.style.setProperty("--ult", (ku / 1e3).toFixed(3)));
     }
     const Q = document.getElementById("hp-bar"),
-      a = document.getElementById("xp-bar"),
+      a = document.getElementById("xp-top-fill"),
       t = document.getElementById("dash-button"),
       h = document.getElementById("ability-button");
     Q && (Q !== c.hpB || kh !== c.hpW) && ((c.hpB = Q), (c.hpW = kh), (Q.style.width = kh / 10 + "%")),
@@ -13830,7 +13830,6 @@ class wC {
     // Saft: --hp/--xp/--dash/--ult schreibt jetzt hudBars() jedes Bild
     i && i.classList.toggle("hp-low", E.player.hp / E.stats.hp < 0.3),
       o("level-text", `${L("LEVEL", "STUFE")} ${E.level}`),
-      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed}`),
       o("wave-text", `${L("WAVE", "WELLE")} ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
       E.climb &&
         o(
@@ -13868,7 +13867,7 @@ class wC {
       }
       this.feelSec = I;
       if (!A && E.xpPicks && this.feelXp !== void 0 && E.xpPicks !== this.feelXp && (E.time - (this.feelXpAt ?? -9) > 0.12))
-        (this.feelXpAt = E.time), bump(hud?.querySelector(".nh-cream"), "feel-xp");
+        (this.feelXpAt = E.time), bump(hud?.querySelector(".xp-top"), "feel-xp");
       this.feelXp = E.xpPicks || 0;
       const sc = E.killStreak;
       if (sc >= 5 && sc !== this.feelStreak) bump(document.getElementById("streak-panel"), "feel-bump");
@@ -15386,7 +15385,7 @@ function HB(e) {
         (K.input.aimActive = !0);
     });
   }
-  jg?.tick(), (T.combat = v()), (T.muffle = K.phase === "shop" || K.phase === "risk" || (K.phase === "combat" && K.clearHold > 0)), T.update();
+  jg?.tick(), (T.combat = v()), (T.muffle = K.phase === "shop" || K.phase === "risk" || K.phase === "level" || (K.phase === "combat" && K.clearHold > 0)), T.update();
   const o = K.phase !== "menu" && K.phase !== "defeat" && K.phase !== "victory";
   T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : 0.45),
     T.setMusic(o ? "combat" : "hub"),
