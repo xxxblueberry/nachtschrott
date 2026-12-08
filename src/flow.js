@@ -251,11 +251,11 @@ const KX = {
   lock: '<svg class="kx-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z" fill="currentColor"/></svg>',
   stars(n, max = 3) {
     let s = "";
-    for (let i = 0; i < max; i++) s += `<i class="${i < n ? "on" : ""}">★</i>`;
-    return `<span class="kx-stars" aria-label="${n} / ${max} ★">${s}</span>`;
+    for (let i = 0; i < max; i++) s += `<i class="${i < n ? "on" : ""}">${ICO.star}</i>`;
+    return `<span class="kx-stars" aria-label="${n} / ${max} ${L("stars", "Sterne")}">${s}</span>`;
   },
   need(n) {
-    return `<span class="kx-need">${KX.lock}<b>${n}</b><i>★</i></span>`;
+    return `<span class="kx-need">${KX.lock}<b>${n}</b><i>${ICO.star}</i></span>`;
   },
 };
 Object.assign(wC.prototype, {
@@ -263,7 +263,7 @@ Object.assign(wC.prototype, {
     return `<button class="kx-btn ${cls}" data-action="${action}" data-id="${id}" ${dis ? "disabled" : ""}>${icon}<span>${label}</span></button>`;
   },
   kxTop(title, backTo = "back", extra = "") {
-    return `<header class="kx-top">${this.kxBtn(backTo, L("Back", "Zurück"), "kx-back", "", !1, '<i class="kx-arrow">◀</i>')}<h2 class="kx-title">${title}</h2>${extra}</header>`;
+    return `<header class="kx-top">${this.kxBtn(backTo, L("Back", "Zurück"), "kx-back", "", !1, `<i class="kx-arrow">${ICO.left}</i>`)}<h2 class="kx-title">${title}</h2>${extra}</header>`;
   },
   // ---------- Hauptmenü ----------
   home() {
@@ -277,7 +277,7 @@ Object.assign(wC.prototype, {
         ["stats", L("Stats", "Statistik"), "stats", ""],
         ["settings", L("Settings", "Optionen"), "settings", ""],
       ];
-    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">SCRAP BUDDIES</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>★</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
+    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">SCRAP BUDDIES</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>${ICO.star}</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
   },
   // ---------- Auswahl in Schritten: Held → Arena → Waffe → Schwierigkeit ----------
   flowSteps: ["hero", "arena", "weapon", "difficulty"],
@@ -308,9 +308,9 @@ Object.assign(wC.prototype, {
       last = st === "difficulty",
       next = last
         ? `<button class="kx-btn kx-primary kx-next" data-action="start" data-id="" ${ok ? "" : "disabled"}>${x("play")}<span>${L("Start!", "Los geht's!")}</span></button>`
-        : `<button class="kx-btn kx-primary kx-next" data-action="flowNext" data-id="" ${ok ? "" : "disabled"}><span>${L("Next", "Weiter")}</span><i class="kx-arrow">▶</i></button>`,
+        : `<button class="kx-btn kx-primary kx-next" data-action="flowNext" data-id="" ${ok ? "" : "disabled"}><span>${L("Next", "Weiter")}</span><i class="kx-arrow">${ICO.right}</i></button>`,
       pick = `<div class="kx-pick"><img src="${d.thumb("hero" + A.character)}" alt=""><span>${si >= 1 ? (A.climb ? KN.climb(A.climb) : KN.arena(A.map)) : J[A.character].name}</span>${si >= 2 ? x(A.startWeapon) : ""}</div>`;
-    return `<section class="kx kx-flow kx-flow-${st}"><header class="kx-top">${this.kxBtn("flowBack", L("Back", "Zurück"), "kx-back", "", !1, '<i class="kx-arrow">◀</i>')}${steps}<span class="kx-starbox kx-mini"><i>★</i><b>${UNL.total(s)}</b></span></header><div class="kx-main">${body}</div><footer class="kx-bot">${pick}${st === "hero" ? `<button class="kx-btn kx-talent" data-action="talents" data-id="">${x("talents")}<span>${L("Talents", "Talente")}</span>${s.points ? `<em class="kx-badge">${s.points}</em>` : ""}</button>` : ""}${next}</footer></section>`;
+    return `<section class="kx kx-flow kx-flow-${st}"><header class="kx-top">${this.kxBtn("flowBack", L("Back", "Zurück"), "kx-back", "", !1, `<i class="kx-arrow">${ICO.left}</i>`)}${steps}<span class="kx-starbox kx-mini"><i>${ICO.star}</i><b>${UNL.total(s)}</b></span></header><div class="kx-main">${body}</div><footer class="kx-bot">${pick}${st === "hero" ? `<button class="kx-btn kx-talent" data-action="talents" data-id="">${x("talents")}<span>${L("Talents", "Talente")}</span>${s.points ? `<em class="kx-badge">${s.points}</em>` : ""}</button>` : ""}${next}</footer></section>`;
   },
   kxDetail(img, name, sub, desc, lockTxt = "", extra = "") {
     return `<aside class="kx-detail ${lockTxt ? "locked" : ""}"><div class="kx-dimg">${img}</div><div class="kx-dtxt"><small>${sub}</small><h3>${name}</h3><p>${desc}</p>${extra}${lockTxt ? `<p class="kx-locktxt">${KX.lock}<span>${lockTxt}</span></p>` : ""}</div></aside>`;
@@ -330,7 +330,7 @@ Object.assign(wC.prototype, {
         h.name,
         L("Hero", "Held"),
         KN.heroDesc(i),
-        open ? "" : L(`Collect ${UNL.heroNeed(i)} ★ to unlock.`, `Sammle ${UNL.heroNeed(i)} ★ zum Freischalten.`),
+        open ? "" : L(`Collect ${UNL.heroNeed(i)} stars to unlock.`, `Sammle ${UNL.heroNeed(i)} Sterne zum Freischalten.`),
         `<p class="kx-chip">${Fg(i)}<span>${L("Power", "Kraft")}: ${CA[i].name}</span></p><p class="kx-chip">${x(h.weapon)}<span>${KN.weapon(h.weapon)}</span></p>`,
       )
     );
@@ -344,7 +344,7 @@ Object.assign(wC.prototype, {
       co = UNL.climbOpen(s);
     GA.forEach((c, k) => {
       const sel = A.climb === k + 1;
-      cards.push(`<button class="kx-card kx-arena kx-climb ${sel ? "sel" : ""} ${co ? "" : "lk"}" data-action="fArena" data-id="c${k + 1}" aria-pressed="${sel}" style="--bg:url('${Bg[c.floor]}')"><b>${c.dir < 0 ? "▲" : "▼"} ${KN.climb(k + 1)}</b>${co ? '<span class="kx-inf">∞</span>' : `<span class="kx-need">${KX.lock}</span>`}</button>`);
+      cards.push(`<button class="kx-card kx-arena kx-climb ${sel ? "sel" : ""} ${co ? "" : "lk"}" data-action="fArena" data-id="c${k + 1}" aria-pressed="${sel}" style="--bg:url('${Bg[c.floor]}')"><b>${c.dir < 0 ? ICO.up : ICO.down} ${KN.climb(k + 1)}</b>${co ? '<span class="kx-inf">∞</span>' : `<span class="kx-need">${KX.lock}</span>`}</button>`);
     });
     let det;
     if (A.climb) {
@@ -353,7 +353,7 @@ Object.assign(wC.prototype, {
         KN.climb(A.climb),
         L("Endless", "Endlos"),
         KN.climbDesc(A.climb),
-        co ? "" : L(`Get ★★★ in ${UNL.climbArenas} arenas.`, `Hol ★★★ in ${UNL.climbArenas} Arenen.`),
+        co ? "" : L(`Get 3 stars in ${UNL.climbArenas} arenas.`, `Hol 3 Sterne in ${UNL.climbArenas} Arenen.`),
       );
     } else {
       const k = A.map,
@@ -363,7 +363,7 @@ Object.assign(wC.prototype, {
         KN.arena(k),
         `${L("Arena", "Arena")} ${k + 1}`,
         KN.arenaDesc(k),
-        op ? "" : L(`Get ★★ in ${KN.arena(k - 1)}.`, `Hol ★★ in ${KN.arena(k - 1)}.`),
+        op ? "" : L(`Get 2 stars in ${KN.arena(k - 1)}.`, `Hol 2 Sterne in ${KN.arena(k - 1)}.`),
         `<div class="kx-goals"><span>${KX.stars(1, 1)} ${L("Wave", "Welle")} 5</span><span>${KX.stars(2, 2)} ${L("Wave", "Welle")} 10</span><span>${KX.stars(3, 3)} ${L("Boss", "Boss")}</span></div>`,
       );
     }
@@ -381,7 +381,7 @@ Object.assign(wC.prototype, {
           return `<button class="kx-card kx-wpn ${o.id === w ? "sel" : ""} ${ok ? "" : "lk"}" data-action="fWeapon" data-id="${o.id}" aria-pressed="${o.id === w}">${x(o.id)}<b>${KN.weapon(o.id)}</b>${ok ? "" : KX.need(UNL.weaponNeed(o.id))}</button>`;
         })
         .join("")}</div>` +
-      this.kxDetail(x(w), KN.weapon(w), L("Weapon", "Waffe"), KN.weaponDesc(w), op ? "" : L(`Collect ${UNL.weaponNeed(w)} ★ to unlock.`, `Sammle ${UNL.weaponNeed(w)} ★ zum Freischalten.`))
+      this.kxDetail(x(w), KN.weapon(w), L("Weapon", "Waffe"), KN.weaponDesc(w), op ? "" : L(`Collect ${UNL.weaponNeed(w)} stars to unlock.`, `Sammle ${UNL.weaponNeed(w)} Sterne zum Freischalten.`))
     );
   },
   flowDiff(A, s) {
@@ -464,7 +464,7 @@ Object.assign(wC.prototype, {
   // ---------- Galerie mit Seiten (Sammlung) ----------
   kxPager(page, pages) {
     return pages > 1
-      ? `<div class="kx-pager">${this.kxBtn("kxPage", "", "kx-s kx-pg", "-1", page <= 0, '<i class="kx-arrow">◀</i>')}<span>${page + 1} / ${pages}</span>${this.kxBtn("kxPage", "", "kx-s kx-pg", "1", page >= pages - 1, '<i class="kx-arrow">▶</i>')}</div>`
+      ? `<div class="kx-pager">${this.kxBtn("kxPage", "", "kx-s kx-pg", "-1", page <= 0, `<i class="kx-arrow">${ICO.left}</i>`)}<span>${page + 1} / ${pages}</span>${this.kxBtn("kxPage", "", "kx-s kx-pg", "1", page >= pages - 1, `<i class="kx-arrow">${ICO.right}</i>`)}</div>`
       : "";
   },
   collection() {
@@ -493,7 +493,7 @@ Object.assign(wC.prototype, {
     return `<section class="kx kx-col">${this.kxTop(L("Collection", "Sammlung"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="tab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-gal"><div class="kx-grid kx-g4 kx-small">${list
       .slice(page * per, page * per + per)
       .map((o) => `<button class="kx-card ${o === cur ? "sel" : ""} ${o.lock ? "lk" : ""}" data-action="colSel" data-id="${o.id}">${o.img}<b>${o.name}</b>${o.lock ? KX.need(o.lock) : ""}</button>`)
-      .join("")}</div>${this.kxPager(page, pages)}</div>${cur ? this.kxDetail(cur.img, cur.name, tabs.find((t) => t[0] === tab)[1], cur.desc, cur.lock ? L(`Collect ${cur.lock} ★ to unlock.`, `Sammle ${cur.lock} ★ zum Freischalten.`) : "") : ""}</div></section>`;
+      .join("")}</div>${this.kxPager(page, pages)}</div>${cur ? this.kxDetail(cur.img, cur.name, tabs.find((t) => t[0] === tab)[1], cur.desc, cur.lock ? L(`Collect ${cur.lock} stars to unlock.`, `Sammle ${cur.lock} Sterne zum Freischalten.`) : "") : ""}</div></section>`;
   },
   challenges() {
     const s = this.g.save.data,
@@ -514,7 +514,7 @@ Object.assign(wC.prototype, {
       pages = Math.max(1, Math.ceil(s.history.length / per)),
       page = Math.min(pages - 1, Math.max(0, this.kxPg | 0)),
       rows = s.history.slice(page * per, page * per + per);
-    return `<section class="kx kx-stats">${this.kxTop(L("Stats", "Statistik"))}<div class="kx-main kx-col2"><div class="kx-nums"><div>${x("challenges")}<b>${UNL.total(s)}</b><span>★</span></div><div>${x("wave")}<b>${s.bestWave}</b><span>${L("Best wave", "Beste Welle")}</span></div><div>${x("boss")}<b>${s.kills}</b><span>${L("Foes beaten", "Gegner besiegt")}</span></div><div>${x("play")}<b>${s.history.length}</b><span>${L("Games", "Spiele")}</span></div></div><div class="kx-panel kx-hist">${rows.length ? rows.map((h) => `<div class="kx-hrow"><span>${h.character}</span><span>${h.won ? "★★★ " + L("Won!", "Gewonnen!") : L("Wave", "Welle") + " " + h.wave}</span><span>${h.kills} ${x("boss")}</span></div>`).join("") : `<p class="kx-note">${L("Play your first night!", "Spiel deine erste Nacht!")}</p>`}${this.kxPager(page, pages)}</div></div></section>`;
+    return `<section class="kx kx-stats">${this.kxTop(L("Stats", "Statistik"))}<div class="kx-main kx-col2"><div class="kx-nums"><div>${x("challenges")}<b>${UNL.total(s)}</b><span>${ICO.star}</span></div><div>${x("wave")}<b>${s.bestWave}</b><span>${L("Best wave", "Beste Welle")}</span></div><div>${x("boss")}<b>${s.kills}</b><span>${L("Foes beaten", "Gegner besiegt")}</span></div><div>${x("play")}<b>${s.history.length}</b><span>${L("Games", "Spiele")}</span></div></div><div class="kx-panel kx-hist">${rows.length ? rows.map((h) => `<div class="kx-hrow"><span>${h.character}</span><span>${h.won ? ICO.star.repeat(3) + " " + L("Won!", "Gewonnen!") : L("Wave", "Welle") + " " + h.wave}</span><span>${h.kills} ${x("boss")}</span></div>`).join("") : `<p class="kx-note">${L("Play your first night!", "Spiel deine erste Nacht!")}</p>`}${this.kxPager(page, pages)}</div></div></section>`;
   },
   credits() {
     const lic = JSON.parse(document.getElementById("font-licenses")?.textContent || "{}"),
@@ -551,7 +551,7 @@ Object.assign(wC.prototype, {
       st = A.climb ? 0 : UNL.st(s, A.map),
       got = A.runStars | 0,
       fresh = (A.newUnlocks || []).map((k) => UNL.label(k));
-    return `<div class="modal-wrap end-wrap kx-modal"><div class="modal kx-box end-modal ${won ? "end-won" : "end-lost"}"><h2>${won ? L("You won!", "Gewonnen!") : L("Good try!", "Gut gekämpft!")}</h2>${A.climb ? `<p class="kx-sub">${KN.climb(A.climb)}</p>` : `<p class="kx-sub">${KN.arena(A.map)} ${KX.stars(st)}</p>`}${got ? `<p class="kx-new">★ ${L("New star!", "Neuer Stern!")}</p>` : ""}${fresh.length ? `<p class="kx-new">${KX.lock}<span>${L("Unlocked", "Freigeschaltet")}: ${fresh.join(", ")}</span></p>` : ""}<div class="kx-nums kx-n4"><div>${x("wave")}<b>${A.wave}</b><span>${L("Wave", "Welle")}</span></div><div>${x("boss")}<b>${A.kills}</b><span>${L("Foes", "Gegner")}</span></div><div>${x("time")}<b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>${L("Time", "Zeit")}</span></div><div>${x("talents")}<b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (won ? 5 : 0)}</b><span>${L("Points", "Punkte")}</span></div></div><div class="kx-row2">${this.kxBtn("restart", L("Play again", "Nochmal"), "kx-primary", "", !1, x("play"))}${won ? this.kxBtn("endless", L("Keep going", "Weiter endlos"), "", "", !1, x("endless")) : ""}${this.kxBtn("talents", L("Talents", "Talente"), "", "", !1, x("talents"))}${this.kxBtn("home", L("Menu", "Menü"), "", "", !1, x("back"))}</div></div></div>`;
+    return `<div class="modal-wrap end-wrap kx-modal"><div class="modal kx-box end-modal ${won ? "end-won" : "end-lost"}"><h2>${won ? L("You won!", "Gewonnen!") : L("Good try!", "Gut gekämpft!")}</h2>${A.climb ? `<p class="kx-sub">${KN.climb(A.climb)}</p>` : `<p class="kx-sub">${KN.arena(A.map)} ${KX.stars(st)}</p>`}${got ? `<p class="kx-new">${ICO.star} ${L("New star!", "Neuer Stern!")}</p>` : ""}${fresh.length ? `<p class="kx-new">${KX.lock}<span>${L("Unlocked", "Freigeschaltet")}: ${fresh.join(", ")}</span></p>` : ""}<div class="kx-nums kx-n4"><div>${x("wave")}<b>${A.wave}</b><span>${L("Wave", "Welle")}</span></div><div>${x("boss")}<b>${A.kills}</b><span>${L("Foes", "Gegner")}</span></div><div>${x("time")}<b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>${L("Time", "Zeit")}</span></div><div>${x("talents")}<b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (won ? 5 : 0)}</b><span>${L("Points", "Punkte")}</span></div></div><div class="kx-row2">${this.kxBtn("restart", L("Play again", "Nochmal"), "kx-primary", "", !1, x("play"))}${won ? this.kxBtn("endless", L("Keep going", "Weiter endlos"), "", "", !1, x("endless")) : ""}${this.kxBtn("talents", L("Talents", "Talente"), "", "", !1, x("talents"))}${this.kxBtn("home", L("Menu", "Menü"), "", "", !1, x("back"))}</div></div></div>`;
   },
   // ---------- Bild-Anleitung (Tutorial) ----------
   tutorial() {
@@ -704,7 +704,7 @@ const ORIENT = {
     e.setAttribute("role", "alert");
     e.hidden = !0;
     e.innerHTML =
-      '<div class="rot-card"><svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="4" width="26" height="56" rx="6" fill="#2b2118" stroke="#ffcc45" stroke-width="3"/><rect x="24" y="10" width="16" height="38" rx="2" fill="#ff9a3c"/><circle cx="32" cy="54" r="2.5" fill="#ffcc45"/></svg><svg class="rot-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 36a22 22 0 0 0 40 8" fill="none" stroke="#ffcc45" stroke-width="5" stroke-linecap="round"/><path d="M54 30l-2 16-14-8z" fill="#ffcc45"/></svg><b></b><span></span></div>';
+      '<div class="rot-card"><div class="rot-dev" aria-hidden="true"><i class="rot-scr"></i></div><svg class="rot-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 38c4 12 18 19 31 15 6-2 10-6 13-11" fill="none" stroke="#1a1208" stroke-width="9" stroke-linecap="round"/><path d="M10 38c4 12 18 19 31 15 6-2 10-6 13-11" fill="none" stroke="#efe6d2" stroke-width="5" stroke-linecap="round"/><path d="M57 31l-1 15-13-6z" fill="#e8852a" stroke="#1a1208" stroke-width="2.5" stroke-linejoin="round"/></svg><b></b><span></span></div>';
     document.body.append(e);
     this.el = e;
     this.text();

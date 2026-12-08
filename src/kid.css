@@ -1081,10 +1081,23 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
   gap: 14px;
   max-width: 92vw;
 }
-#rotate-hint .rot-phone {
-  width: min(34vw, 150px);
-  height: auto;
+#rotate-hint .rot-dev {
+  box-sizing: border-box;
+  width: min(24vw, 96px);
+  aspect-ratio: 9 / 16;
+  padding: 6px;
+  border: 4px solid #b65a26;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 38%, #2b2521, #151312 68%);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.75), inset 0 0 0 3px rgba(0, 0, 0, 0.5), 0 10px 24px rgba(0, 0, 0, 0.5);
   animation: rot-turn 2.4s ease-in-out infinite;
+}
+#rotate-hint .rot-scr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--mn-bg) 50% 50% / cover no-repeat, #3a2a1a;
 }
 #rotate-hint .rot-arrow {
   position: absolute;
@@ -1106,5 +1119,13 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
   0%, 15% { transform: rotate(0); }
   55%, 100% { transform: rotate(-90deg); }
 }
-body[data-motion="reduced"] #rotate-hint .rot-phone { animation: none; transform: rotate(-90deg); }
-@media (prefers-reduced-motion: reduce) { #rotate-hint .rot-phone { animation: none; transform: rotate(-90deg); } }
+body[data-motion="reduced"] #rotate-hint .rot-dev { animation: none; transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { #rotate-hint .rot-dev { animation: none; transform: rotate(-90deg); } }
+
+/* Gezeichnete Symbole statt Emoji-/Sonderzeichen */
+.ico { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow: visible; }
+#ui .ico-scrap { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.22em; background: var(--ns-hudicons) calc(1 * 100% / 3) 0 / 400% 100% no-repeat; }
+#ui .kx-arrow .ico { width: 0.9em; height: 0.9em; }
+/* Sprint-Schuh bleibt immer sichtbar – auch während der Abklingzeit (eigene Ebene über allem im Knopf) */
+body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab .nh-shoe { position: relative !important; z-index: 3 !important; opacity: 1 !important; visibility: visible !important; filter: none !important; transform: translateZ(0); }
+body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab.on-cooldown .nh-shoe { opacity: 1 !important; }
