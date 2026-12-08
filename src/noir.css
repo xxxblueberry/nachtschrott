@@ -1441,7 +1441,7 @@ body #ui:not(#_):not(#__) .nh > *:not(.nh-ink) { z-index: 2 !important; }
 body #ui:not(#_):not(#__) .nh .nh-panel { box-sizing: border-box !important; background: linear-gradient(180deg, rgba(27, 26, 25, 0.95), rgba(15, 15, 14, 0.95)) !important; border: 1.5px solid rgba(206, 194, 170, 0.24) !important; border-radius: 4px !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), 0 6px 18px rgba(0, 0, 0, 0.45) !important; }
 body #ui:not(#_):not(#__) .nh .nh-corner { position: absolute !important; left: calc(22px * var(--nhk, 1)) !important; top: calc(20px * var(--nhk, 1)) !important; transform: scale(var(--nhk, 1)) !important; transform-origin: 0 0 !important; }
 body #ui:not(#_):not(#__) .nh .nh-corner, body #ui:not(#_):not(#__) .nh .nh-tr, body #ui:not(#_):not(#__) .nh .nh-dock { padding: 0 !important; margin: 0 !important; }
-body #ui:not(#_):not(#__) .nh .nh-hp { margin: 0 !important; width: 309px !important; height: 105px !important; padding: 12px 20px 0 15px !important; }
+body #ui:not(#_):not(#__) .nh .nh-hp { margin: 0 !important; width: 309px !important; height: 62px !important; padding: 12px 20px 0 15px !important; }
 body #ui:not(#_):not(#__) .nh .nh-r1 { display: flex !important; align-items: center !important; height: 25px !important; gap: 9px !important; }
 body #ui:not(#_):not(#__) .nh .nsi { display: inline-block !important; width: 22px !important; height: 22px !important; flex: none !important; background: var(--ns-hudicons) calc(var(--i) * 100% / 3) 0 / 400% 100% no-repeat !important; }
 body #ui:not(#_):not(#__) .nh .nh-r1 b { font: 700 23px/1 "Barlow Condensed", sans-serif !important; color: #efe6d2 !important; letter-spacing: 0.02em !important; }
