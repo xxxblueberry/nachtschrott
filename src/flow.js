@@ -162,28 +162,50 @@ const I18N = {
   norm(t) {
     return t.replace(/\d+(?:[.,]\d+)*/g, "#");
   },
+  frag: null,
+  fragFor(D) {
+    const keys = Object.keys(D).filter((k) => k.length >= 4 && !k.includes("#") && /[A-Za-zÄÖÜäöüß]/.test(k)).sort((a, b) => b.length - a.length);
+    const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return keys.length ? new RegExp("(?<![\\p{L}])(?:" + keys.map(esc).join("|") + ")(?![\\p{L}])", "gu") : null;
+  },
   tr(t) {
-    if (LANG.cur !== "en" || !t || !/[A-Za-zÄÖÜäöüß]/.test(t)) return t;
-    const D = this.dict || (this.dict = typeof I18N_DE_EN != "undefined" ? I18N_DE_EN : {});
+    if (!t || !/[A-Za-zÄÖÜäöüß]/.test(t)) return t;
+    const de = LANG.cur === "de";
+    const D = de ? (typeof I18N_SOFT_DE != "undefined" ? I18N_SOFT_DE : {}) : this.dict || (this.dict = typeof I18N_DE_EN != "undefined" ? I18N_DE_EN : {});
+    const ck = LANG.cur + "\u0001" + t,
+      hit = this.cache.get(ck);
+    if (hit !== void 0) return hit;
     const s = t.trim();
-    if (!s) return t;
-    let r = D[s];
-    if (r === void 0) {
+    let r = s ? D[s] : void 0;
+    if (r === void 0 && !de) {
       const nums = s.match(/\d+(?:[.,]\d+)*/g);
       if (nums) {
-        const k = this.norm(s),
-          tpl = D[k];
+        const tpl = D[this.norm(s)];
         if (tpl !== void 0) {
           let n = 0;
           r = tpl.replace(/#/g, () => (nums[n++] ?? "").replace(",", "."));
         }
       }
     }
-    if (r === void 0) return t;
-    const lead = t.match(/^\s*/)[0],
-      trail = t.match(/\s*$/)[0];
-    return lead + r + trail;
+    if (r === void 0) {
+      // Teilstücke ersetzen (zusammengesetzte Texte wie „Neue Waffe: Nagelfeger · Stufe II“)
+      const re = de ? (this.fragDe || (this.fragDe = this.fragFor(D))) : this.frag || (this.frag = this.fragFor(D));
+      if (re && /[ÄÖÜäöüßA-Za-z]{4}/.test(s)) {
+        const o = s.replace(re, (m) => D[m]);
+        o !== s && (r = o);
+      }
+    }
+    let out = t;
+    if (r !== void 0) {
+      const lead = t.match(/^\s*/)[0],
+        trail = t.match(/\s*$/)[0];
+      out = lead + r + trail;
+    }
+    this.cache.size > 4000 && this.cache.clear();
+    this.cache.set(ck, out);
+    return out;
   },
+  fragDe: null,
   node(n) {
     if (n.nodeType === 3) {
       const v = n.nodeValue,
@@ -202,13 +224,12 @@ const I18N = {
     for (let c = n.firstChild; c; c = c.nextSibling) this.node(c);
   },
   applyAll() {
-    LANG.cur === "en" && document.body && this.node(document.body);
+    document.body && this.node(document.body);
   },
   obs: null,
   watch() {
     if (this.obs) return;
     this.obs = new MutationObserver((ms) => {
-      if (LANG.cur !== "en") return;
       for (const m of ms) {
         if (m.type === "characterData") this.node(m.target);
         else for (const n of m.addedNodes) this.node(n);

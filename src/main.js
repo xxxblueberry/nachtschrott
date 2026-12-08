@@ -1725,8 +1725,8 @@ const $A = [
     armor: "Rüstung",
     pickup: "Sammelradius",
     regen: "Regeneration / Sek.",
-    lifesteal: "Lebensraub",
-    bleed: "Blutung",
+    lifesteal: "Lebensklau",
+    bleed: "Kratzer",
     burn: "Brandschaden",
     chain: "Blitzsprünge",
     bounce: "Abpraller",
@@ -1774,7 +1774,7 @@ const $A = [
     },
     {
       id: "coffee",
-      name: "Grabkaffee",
+      name: "Nachtkaffee",
       desc: "+18 % Angriffstempo",
       color: "#ddb994",
       price: 25,
@@ -1838,7 +1838,7 @@ const $A = [
     {
       id: "fang",
       name: "Vampirzahn",
-      desc: "+6 % Lebensraub",
+      desc: "+6 % Lebensklau",
       color: "#ff96af",
       price: 30,
       stats: { lifesteal: 0.06 },
@@ -1847,7 +1847,7 @@ const $A = [
     {
       id: "wire",
       name: "Stacheldraht",
-      desc: "+4 Blutung, stapelt bis 5",
+      desc: "+4 Kratzer, stapelt bis 5",
       color: "#f6a6a6",
       price: 26,
       stats: { bleed: 4 },
@@ -1981,11 +1981,11 @@ const $A = [
       id: "zombie",
       name: "Moderich",
       title: "Der Unverwüstliche",
-      desc: "Totgesagte überleben länger. Gift, Regeneration und Lebensraub halten ihn im Rennen.",
+      desc: "Zäher, als er aussieht. Gift, Heilung und Lebensklau halten ihn im Spiel.",
       color: "#c6c9a2",
       stats: { hp: 10, lifesteal: 0.06, regen: 1.1, speed: -0.04, damage: -0.08, poison: 0.2 },
       weapon: "poison",
-      perk: "+10 Leben · +1,1 Regeneration · +6 % Lebensraub · +20 % Gift · −4 % Tempo · −8 % Schaden",
+      perk: "+10 Leben · +1,1 Regeneration · +6 % Lebensklau · +20 % Gift · −4 % Tempo · −8 % Schaden",
     },
     {
       id: "bandit",
@@ -2121,7 +2121,7 @@ const $A = [
     {
       id: "leech",
       name: "Nachtzahn",
-      desc: "Lebensraub",
+      desc: "Lebensklau",
       stat: "lifesteal",
       value: 0.015,
       cost: 3,
@@ -2216,19 +2216,19 @@ const $A = [
     { stat: "speed", amount: 0.08, name: "Schnelle Sohlen", benefits: "Bewegung & Ausweichen" },
     { stat: "pickup", amount: 45, name: "Alles meins", benefits: "Erfahrung & Schrott" },
     { stat: "lifesteal", amount: 0.04, name: "Durstige Klinge", benefits: "Direkte Treffer aller Waffen" },
-    { stat: "bleed", amount: 3, name: "Offene Wunde", benefits: "Projektile & Kreissäge" },
+    { stat: "bleed", amount: 3, name: "Fieser Kratzer", benefits: "Projektile & Kreissäge" },
     { stat: "chain", amount: 1, name: "Übersprung", benefits: "Wetterstab" },
     { stat: "engineering", amount: 0.25, name: "Meisterstück", benefits: "Schraubenknecht" },
     { stat: "economy", amount: 7, name: "Schrottdividende", benefits: "Ernte nach jeder Welle" },
   ],
   Lo =
-    "Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensraub nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Blutung: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensraub, keine Krits und keine Blutung aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.";
+    "Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.";
 j.push(
   {
     id: "poison",
-    name: "Seuchenspritze",
+    name: "Schleimspritze",
     tag: "Gift · Infektion",
-    desc: "Giftspritzen infizieren Ziele für 4 Sek. Beim Tod springt die Infektion auf zwei Nachbarn über. Maximal zwei Generationen.",
+    desc: "Giftspritzen infizieren Ziele für 4 Sek. Fällt ein Gegner, springt der Schleim auf zwei Nachbarn über. Maximal zwei Generationen.",
     damage: 8,
     cooldown: 0.65,
     range: 410,
@@ -2373,7 +2373,7 @@ _.push(
     color: "#b2e37c",
     price: 26,
     stats: { poison: 0.35 },
-    benefits: "Seuchenspritze & Infektionsketten",
+    benefits: "Schleimspritze & Ansteckungsketten",
   },
   {
     id: "moth",
@@ -2386,7 +2386,7 @@ _.push(
   },
 );
 Wg.push(
-  { stat: "poison", amount: 0.3, name: "Ansteckend gut", benefits: "Seuchenspritze & Infektionen" },
+  { stat: "poison", amount: 0.3, name: "Ansteckend gut", benefits: "Schleimspritze & Ansteckungen" },
   { stat: "dash", amount: 0.25, name: "Durch die Lücke", benefits: "25 % schnellere Sprint-Aufladung" },
   {
     stat: "ability",
@@ -2485,8 +2485,8 @@ const IA = [
       power: 4,
     },
     {
-      name: "Seuchenwoge",
-      desc: "Eine Giftwelle rollt 340 weit: starkes Gift auf allen Getroffenen, danach 5 Sek. Seuchenfeld. Jeder vergiftete Gegner heilt Moderich.",
+      name: "Schleimwoge",
+      desc: "Eine Giftwelle rollt 340 weit: starkes Gift auf allen Getroffenen, danach 5 Sek. Schleimfeld. Jeder vergiftete Gegner heilt Moderich.",
       cooldown: 17,
       color: "#b9d36a",
       power: 3.4,
@@ -6147,7 +6147,7 @@ const $ = [
     },
     {
       id: "laternenhand",
-      name: "Grablicht",
+      name: "Irrlicht",
       desc: "Eine Laterne auf knochigen Fingern. Kriecht heran und greift mit weit gespreizten Fingern zu.",
       base: 0,
       unlock: 3,
@@ -6613,7 +6613,7 @@ const Dg = (e) => Si(e, 9) - 4,
       scrapPerWave: 8,
       xpBase: 16,
       xpPerWave: 10,
-      name: "Albtraum",
+      name: "Experte",
       subtitle: "Für Builds, die die Nacht bezwingen.",
       color: "#e0624a",
       hp: 1.65,
@@ -11689,7 +11689,7 @@ class FC {
             (g.font = "700 11px Figtree"),
             (g.textAlign = "center"),
             (g.fillStyle = "#ff8997"),
-            g.fillText(mB[i.bossPattern], i.x, i.y - i.r - 58);
+            g.fillText(I18N.tr(mB[i.bossPattern]), i.x, i.y - i.r - 58);
         }
       }),
       g.restore();
@@ -12663,7 +12663,7 @@ class FC {
           gr.addColorStop(0, "#fff3c4"), gr.addColorStop(0.45, "#ffc21a"), gr.addColorStop(1, "#ff7a1a");
           (i.fillStyle = gr), age < 0.25 && !rm && ((i.shadowColor = "#ff7a1acc"), (i.shadowBlur = 14));
         } else i.fillStyle = l.color;
-        i.fillText(l.text, 0, 0), i.restore();
+        i.fillText(I18N.tr(l.text), 0, 0), i.restore();
       }),
       (i.globalAlpha = 1),
       I.save.data.settings.manual && I.input.aimActive)
@@ -13472,7 +13472,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
