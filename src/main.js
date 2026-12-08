@@ -13,15 +13,6 @@ const DEV_KEY = NS_DEV,
       { k: "drift", label: "Drift & Wirbel", min: 0, max: 3, def: 0.55 },
       { k: "waerme", label: "Farbe kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
     ] },
-    { id: "hofFx", name: "Partikel · Hof", hint: "Sonnenstaub über dem Schrotthof", items: [
-      { k: "typ", label: "Art", opts: [["sonnenstaub", "Sonnenstaub"], ["glut", "Glut"], ["asche", "Asche"], ["aus", "Aus"]], def: "sonnenstaub" },
-      { k: "menge", label: "Menge", min: 0, max: 3, def: 1 },
-      { k: "groesse", label: "Größe", min: 0.3, max: 3, def: 1 },
-      { k: "deckkraft", label: "Deckkraft", min: 0, max: 1.5, def: 1 },
-      { k: "tempo", label: "Tempo", min: 0, max: 3, def: 1 },
-      { k: "drift", label: "Drift & Wirbel", min: 0, max: 3, def: 1 },
-      { k: "waerme", label: "Farbe kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
-    ] },
     { id: "licht", name: "Licht & Lampen", hint: "Glühbirnen, Lichtkegel, Fackeln", items: [
       { k: "flackern", label: "Lampenflackern (Menü, Werkstatt)", min: 0, max: 3, def: 0.6 },
       { k: "kegel", label: "Lichtkegel Hauptmenü", min: 0, max: 2, def: 1 },
@@ -231,7 +222,7 @@ function devFmt(it, x) {
   if (it.fmt === "temp") return x < 0.47 ? "kalt " + Math.round((0.5 - x) * 200) : x > 0.53 ? "warm " + Math.round((x - 0.5) * 200) : "neutral";
   return DEV_PCT(x);
 }
-const devOpen = new Set(["menuFx", "hofFx"]);
+const devOpen = new Set(["menuFx"]);
 function devPanelHTML() {
   const g = DEV_SCHEMA.map((G) => {
     const rows = G.items
@@ -263,7 +254,7 @@ function devSet(g, k, x) {
   (DEV.v[g][k] = x), devSave(), devApply();
   if (g === "ui" && k === "menue") {
     const u = globalThis.nachtschrott?.ui;
-    u && u.screen !== "combat" && u.screen !== "hub" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
+    u && u.screen !== "combat" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
   }
 }
 function devExport() {
@@ -349,7 +340,7 @@ function devToggle(force) {
   if (show) {
     // passende Gruppe zum aktuellen Bildschirm aufklappen und zeigen (Hof → Hof-Partikel, Menüs → Menü-Partikel)
     const scr = globalThis.nachtschrott?.ui?.screen,
-      gid = scr === "hub" ? "hofFx" : scr === "home" ? "menuFx" : "";
+      gid = scr === "home" ? "menuFx" : "";
     p.querySelectorAll(".dev-group").forEach((d) => d.classList.toggle("dev-here", d.dataset.devGroup === gid));
     const d = gid && p.querySelector(`[data-dev-group="${gid}"]`);
     d && ((d.open = !0), devOpen.add(gid), d.scrollIntoView({ block: "start" }));
@@ -1073,93 +1064,6 @@ function PA(e, A, g, B, E, o) {
       }
   }
   return !1;
-}
-const WA = 300,
-  wA = 32,
-  YA = { x0: 0, y0: 0, x1: 1672, y1: 941 },
-  Rg = { x: 831, y: 582 },
-  FB = [[33, 596], [131, 585], [248, 562], [451, 559], [525, 559], [528, 392], [564, 342], [660, 329], [999, 327], [1208, 334], [1210, 525], [1319, 559], [1528, 617], [1591, 630], [1591, 682], [1437, 700], [904, 700], [904, 941], [764, 941], [764, 700], [392, 700], [196, 682], [33, 656]],
-  yA = [
-    {
-      id: "werkstatt",
-      name: "Werkstatt",
-      verb: "Talentbaum öffnen",
-      x: 346,
-      y: 589,
-      r: 95,
-      exit: { x: 346, y: 611 },
-      mark: { x: 346, y: 595 },
-    },
-    {
-      id: "unterkunft",
-      name: "Unterkunft",
-      verb: "Held wählen",
-      x: 1343,
-      y: 581,
-      r: 95,
-      exit: { x: 1343, y: 603 },
-      mark: { x: 1343, y: 587 },
-    },
-    {
-      id: "tor",
-      name: "Die Brücke",
-      verb: "Raus in die Nacht",
-      x: 826,
-      y: 800,
-      r: 110,
-      exit: { x: 826, y: 660 },
-      walkIn: { x0: 700, y0: 884, x1: 970, y1: 941 },
-    },
-  ],
-  $B = [
-    { x: 183, y: 76 },
-    { x: 1326, y: 76 },
-  ];
-function fg(e, A, g, B = 0) {
-  return A > e.x0 - B && A < e.x1 + B && g > e.y0 - B && g < e.y1 + B;
-}
-function _B(e, A, g) {
-  let B = !1;
-  for (let E = 0, o = g.length - 1; E < g.length; o = E++) {
-    const [i, I] = g[E],
-      [C, Q] = g[o];
-    I > A != Q > A && e < ((C - i) * (A - I)) / (Q - I) + i && (B = !B);
-  }
-  return B;
-}
-function gg(e, A, g = 16) {
-  const B = A + wA,
-    E = g * 0.5;
-  for (const [o, i] of [
-    [0, 0],
-    [g, 0],
-    [-g, 0],
-    [0, E],
-    [0, -E],
-    [g * 0.7, E * 0.7],
-    [-g * 0.7, E * 0.7],
-    [g * 0.7, -E * 0.7],
-    [-g * 0.7, -E * 0.7],
-  ])
-    if (!_B(e + o, B + i, FB)) return !0;
-  for (const [o, i, I, C] of hofBlock) if (((e - o) / (I + E)) ** 2 + ((B - i) / (C + E * 0.5)) ** 2 < 1) return !0;
-  return !1;
-}
-function zg(e, A, g, B = 16) {
-  gg(e.x + A, e.y, B) || (e.x += A), gg(e.x, e.y + g, B) || (e.y += g);
-}
-function Zg(e, A) {
-  const g = A + wA;
-  let B,
-    E = 1 / 0;
-  for (const o of yA) {
-    const i = Math.hypot(e - o.x, g - o.y);
-    i < o.r && i < E && ((E = i), (B = o));
-  }
-  return B;
-}
-function wg(e) {
-  return yA.find((A) => A.id === e);
 }
 const xA = 78;
 let MA;
@@ -5550,125 +5454,6 @@ function Yg(e, A) {
 function $g(e) {
   return 1 + Math.floor(((((e / (Math.PI * 2)) % 1) + 1) % 1) * 8);
 }
-const ng = [
-    "player",
-    "stats",
-    "runTalents",
-    "bonus",
-    "items",
-    "weapons",
-    "character",
-    "startWeapon",
-    "money",
-    "xp",
-    "xpNeed",
-    "level",
-    "pendingLevels",
-    "dashTime",
-    "dashCharges",
-    "dashRecharge",
-    "dashX",
-    "dashY",
-    "dashDur",
-    "dashLand",
-    "ghostTimer",
-    "abilityCd",
-    "abilityFlash",
-    "overdrive",
-    "input",
-    "companions",
-    "turrets",
-    "levelOptions",
-    "shopOffers",
-    "rerolls",
-    "mutationWeapon",
-    "mutationOptions",
-    "combo",
-    "pickupAt",
-    "pendingShowcase",
-  ],
-  _g = (e) => Object.fromEntries(ng.map((A) => [A, e[A]]));
-class ci {
-  constructor(A, g) {
-    (this.game = A), (this.actors = g), this.load(0);
-  }
-  game;
-  actors;
-  current = 0;
-  intermission = !1;
-  advancing = !1;
-  ready = [!1, !1];
-  revive = [0, 0];
-  save() {
-    const A = this.actors[this.current];
-    for (const g of ng) A[g] = this.game[g];
-  }
-  load(A) {
-    const g = this.game,
-      B = this.actors[A];
-    for (const E of ng) g[E] = B[E];
-    this.current = A;
-  }
-  activate(A) {
-    A !== this.current && (this.save(), this.load(A));
-  }
-  with(A, g) {
-    const B = this.current;
-    this.activate(A);
-    try {
-      return g();
-    } finally {
-      this.activate(B);
-    }
-  }
-  snapshot() {
-    return this.save(), this.actors;
-  }
-  nearest(A) {
-    let g = 1 / 0,
-      B = 0;
-    for (let E = 0; E < 2; E++) {
-      const o = this.actors[E];
-      if (o.player.hp <= 0) continue;
-      const i = (o.player.x - A.x) ** 2 + (o.player.y - A.y) ** 2;
-      i < g && ((g = i), (B = E));
-    }
-    return B;
-  }
-  tickRevive(A) {
-    this.save();
-    for (let g = 0; g < 2; g++) {
-      const B = this.actors[g],
-        E = this.actors[1 - g];
-      if (B.player.hp > 0) {
-        this.revive[g] = 0;
-        continue;
-      }
-      E.player.hp > 0 && H(B.player, E.player) < 78
-        ? (this.revive[g] += A)
-        : (this.revive[g] = Math.max(0, this.revive[g] - A * 2)),
-        this.revive[g] >= 3 &&
-          ((B.player.hp = B.stats.hp * 0.4),
-          (B.player.invuln = 2),
-          (this.revive[g] = 0),
-          this.game.audio.sound("level", 1.25),
-          this.game.onToast(`Spieler ${g + 1} ist wieder auf den Beinen!`),
-          this.game.particle(B.player.x, B.player.y, "#f5d18b", 18, 1));
-    }
-    this.actors.every((g) => g.player.hp <= 0) && this.game.finish(!1);
-  }
-  beginShop() {
-    (this.intermission = !0), (this.ready = [!1, !1]), this.activate(0), this.game.setPhase("shop");
-  }
-  advanceShop() {
-    if (!this.intermission || this.advancing) return !1;
-    this.save(), (this.ready[this.current] = !0);
-    const A = this.ready.findIndex((g) => !g);
-    return A >= 0
-      ? (this.activate(A), this.game.setPhase("shop"), !0)
-      : ((this.intermission = !1), this.activate(0), !1);
-  }
-}
 const AB = {
     pistol: { length: 40, longest: 100, muzzleX: 49, muzzleY: -13 },
     shotgun: { length: 47, longest: 100, muzzleX: 49, muzzleY: -10 },
@@ -6767,8 +6552,7 @@ function Di(e, A) {
 }
 const pi = [0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 2, 1],
   iB = (e) => ((e.foe ?? -1) >= 0 ? $[e.foe].mat : (pi[e.type] ?? 0)),
-  CB = ["flesh", "metal", "stone"],
-  XA = { x: 760, y: 470 };
+  CB = ["flesh", "metal", "stone"];
 class mi {
   constructor(A, g) {
     (this.save = A),
@@ -6779,7 +6563,6 @@ class mi {
   save;
   audio;
   phase = "menu";
-  coop;
   blades = new DA(
     () => ({
       active: !1,
@@ -7013,15 +6796,8 @@ class mi {
   god = !1;
   testRun = !1;
   input = { x: 0, y: 0, aimX: 1, aimY: 0, aimActive: !1 };
-  hubNear;
-  hubReturn = 0;
-  hubGuard = 0;
-  hubWelcome = "";
-  hubPaused = !1;
-  hubPartner;
-  onHubStation = (A) => {};
   get actorIndex() {
-    return this.coop?.current ?? 0;
+    return 0;
   }
   pan(A) {
     return V((A - this.player.x) / 520, -1, 1);
@@ -7068,47 +6844,25 @@ class mi {
       });
   }
   withActor(A, g) {
-    return this.coop ? this.coop.with(A, g) : g();
+    return g();
   }
   forActors(A, g = !1) {
-    if (!this.coop) {
-      A();
-      return;
-    }
-    for (let B = 0; B < 2; B++) (g || this.coop.actors[B].player.hp > 0) && this.withActor(B, A);
+    A();
   }
   nearestActor(A) {
-    return this.coop?.nearest(A) ?? 0;
+    return 0;
   }
   actorPlayer(A) {
-    return this.coop?.actors[A].player ?? this.player;
+    return this.player;
   }
   hurtActor(A, g, sx, sy) {
     this.withActor(A, () => this.hurt(g, sx, sy));
   }
   get allTurrets() {
-    return this.coop ? (this.coop.save(), this.coop.actors.flatMap((A) => A.turrets)) : this.turrets;
+    return this.turrets;
   }
   get allCompanions() {
-    return this.coop ? (this.coop.save(), this.coop.actors.flatMap((A) => A.companions)) : this.companions;
-  }
-  startCoop(A, g = ["nailer", "saw"]) {
-    g = g.map((o, i) => (j.some((w) => w.id === o) ? o : J[A[i]]?.weapon || "saw"));
-    (this.coop = void 0), g.forEach((o) => this.discover(o)), this.start(A[0], g[0]);
-    const B = _g(this);
-    this.start(A[1], g[1]);
-    const E = _g(this);
-    (B.input = { ...B.input, aimActive: !1 }),
-      (E.input = { ...E.input, aimActive: !1 }),
-      (B.player.hp = B.stats.hp),
-      (this.coop = new ci(this, [B, E])),
-      (B.player.x = -95),
-      (E.player.x = 95),
-      (this.difficulty = this.runDifficulty =
-        Math.min(this.runDifficulty, this.maxDifficulty(A[0]), this.maxDifficulty(A[1]))),
-      delete this.save.data.checkpoint,
-      this.save.write(),
-      this.setPhase("combat");
+    return this.companions;
   }
   weaponRange(A) {
     return A.id === "axe"
@@ -7133,14 +6887,8 @@ class mi {
   mothCount(A) {
     return [2, 3, 4, 6, 7, 8][Math.max(0, Math.min(5, A.tier - 1))];
   }
-  enterHub(A = {}) {
-    if (this.coop) {
-      const E = this.coop.snapshot().map((o) => o.character);
-      this.coop.activate(0), (this.character = E[0]), (this.hubPartner = this.makePartner(E[1], 0, 0, !1));
-    }
-    A.partner !== void 0 && (this.hubPartner = this.makePartner(A.partner, 0, 0, !0)),
-      (this.eventWave = 0), (this.storm = null),
-      (this.coop = void 0),
+  resetToMenu() {
+    (this.eventWave = 0), (this.storm = null),
       this.blades.clear(),
       this.enemies.clear(),
       this.projectiles.clear(),
@@ -7154,134 +6902,8 @@ class mi {
       (this.shake = 0),
       (this.pulse = 0),
       (this.showcase = void 0),
-      (this.character = Math.max(0, Math.min(J.length - 1, Math.floor(this.character) || 0)));
-    const g = A.at ? wg(A.at).exit : Rg,
-      B = this.player;
-    if (
-      ((B.x = g.x),
-      (B.y = g.y - wA),
-      (B.vx = B.vy = 0),
-      (B.face = 1),
-      (B.walk = 0),
-      (B.moveBlend = 0),
-      (B.flash = 0),
-      (B.invuln = 0),
-      (B.hp = Math.max(1, this.stats?.hp ?? 65)),
-      this.hubPartner)
-    ) {
-      const E = this.hubPartner;
-      E.hero === this.character && (E.hero = this.randomPartnerHero()),
-        (E.x = g.x + (g.x > 1300 ? -58 : 58)),
-        (E.y = g.y - wA),
-        gg(E.x, E.y) && (E.x = g.x),
-        (E.vx = E.vy = 0),
-        (E.input.x = E.input.y = 0);
-    }
-    (this.hubNear = void 0),
-      (this.hubGuard = 0.6),
-      (this.hubReturn = A.fromRun ? 3.2 : A.at ? 0 : 2.4),
-      (this.hubWelcome = A.fromRun ? "Zurück im Hof" : A.at ? "" : "Der Hof"),
-      this.setPhase("hub");
-  }
-  updateHub(A) {
-    const g = this.player;
-    if (this.hubPaused) {
-      (g.vx = g.vy = 0), (g.moveBlend = 0);
-      return;
-    }
-    (this.hubReturn = Math.max(0, this.hubReturn - A)), (this.hubGuard = Math.max(0, this.hubGuard - A));
-    const B = g.x,
-      E = g.y;
-    zg(g, this.input.x * WA * A, this.input.y * WA * A);
-    const o = Math.hypot(g.x - B, g.y - E);
-    (g.vx = A > 0 ? (g.x - B) / A : 0),
-      (g.vy = A > 0 ? (g.y - E) / A : 0),
-      (g.face = rg(this.input.x * WA, g.face)),
-      (g.walk = Yg(g.walk, o)),
-      (g.moveBlend += ((o > 0.01 ? 1 : 0) - g.moveBlend) * Math.min(1, A * 22)),
-      g.moveBlend < 0.01 && (g.moveBlend = 0),
-      g.moveBlend > 0.99 && (g.moveBlend = 1);
-    const i = this.hubPartner;
-    if (i) {
-      i.spawn = Math.max(0, i.spawn - A);
-      const t = i.x,
-        h = i.y;
-      i.spawn < 0.35 && zg(i, i.input.x * WA * A, i.input.y * WA * A);
-      const s = Math.hypot(i.x - t, i.y - h);
-      (i.vx = A > 0 ? (i.x - t) / A : 0),
-        (i.vy = A > 0 ? (i.y - h) / A : 0),
-        (i.face = rg(i.input.x * WA, i.face)),
-        (i.walk = Yg(i.walk, s)),
-        (i.moveBlend += ((s > 0.01 ? 1 : 0) - i.moveBlend) * Math.min(1, A * 22)),
-        i.moveBlend < 0.01 && (i.moveBlend = 0),
-        i.moveBlend > 0.99 && (i.moveBlend = 1);
-    }
-    const I = Zg(g.x, g.y),
-      C = i && !i.spawn ? Zg(i.x, i.y) : void 0,
-      Q = (I ?? C)?.id;
-    Q !== this.hubNear && ((this.hubNear = Q), this.onChange());
-    const a = wg("tor").walkIn;
-    !this.hubGuard && this.input.y > 0.2 && fg(a, g.x, g.y + wA)
-      ? this.hubInteract("tor")
-      : i && !this.hubGuard && i.input.y > 0.2 && fg(a, i.x, i.y + wA) && this.hubInteract("tor");
-  }
-  randomPartnerHero() {
-    const A = J.map((g, B) => B).filter((g) => g !== this.character);
-    return A[Math.floor(Math.random() * A.length)];
-  }
-  makePartner(A, g, B, E) {
-    return {
-      hero: A,
-      x: g,
-      y: B,
-      vx: 0,
-      vy: 0,
-      face: -1,
-      walk: 0,
-      moveBlend: 0,
-      spawn: E ? 0.9 : 0,
-      input: { x: 0, y: 0 },
-    };
-  }
-  hubJoin(A) {
-    if (this.phase !== "hub" || this.hubPartner) return !1;
-    const g = this.player,
-      B = A !== void 0 && A !== this.character ? A : this.randomPartnerHero(),
-      E = this.makePartner(B, g.x, g.y, !0);
-    for (const [o, i] of [
-      [62, 0],
-      [-62, 0],
-      [0, 44],
-      [0, -44],
-      [90, 30],
-      [-90, 30],
-      [40, 40],
-      [-40, -40],
-    ])
-      if (!gg(g.x + o, g.y + i)) {
-        (E.x = g.x + o), (E.y = g.y + i);
-        break;
-      }
-    return (
-      (E.face = E.x > g.x ? -1 : 1),
-      (this.hubPartner = E),
-      this.audio.sound("level", 1.15),
-      this.onToast(`Spieler 2 ist da: ${J[B].name}`),
-      this.onChange(),
-      !0
-    );
-  }
-  hubLeave() {
-    this.hubPartner && ((this.hubPartner = void 0), this.onChange());
-  }
-  hubInteract(A = this.hubNear) {
-    return this.phase !== "hub" || !A || this.hubGuard > 0
-      ? !1
-      : ((this.hubGuard = 0.5),
-        (this.input.x = this.input.y = 0),
-        this.audio.sound("click", 0.9),
-        this.onHubStation(A),
-        !0);
+      (this.character = Math.max(0, Math.min(J.length - 1, Math.floor(this.character) || 0))),
+      this.setPhase("menu");
   }
   setPhase(A) {
     A !== "combat" && A !== "pause" && ((this.clearHold = 0), (this.clearHoldDone = null));
@@ -7345,7 +6967,7 @@ class mi {
   get enemyLimit() {
     if (this.bossWave) return 14;
     const base = Math.min(170, 30 + this.wave * 7 + this.runDifficulty * 15);
-    return Math.round(base * (this.coop ? 1.3 : 1) * (this.storm ? 0.65 : 1));
+    return Math.round(base * (this.storm ? 0.65 : 1));
   }
   get spawnPressure() {
     // Seven seconds of pressure, then two seconds of reduced reinforcements.
@@ -7369,9 +6991,9 @@ class mi {
     if (!this.stormDone && !this.storm && this.waveTime >= 10) {
       // Anchor to a reachable player position. Co-op receives a larger shared refuge.
       const center = { x: this.player.x, y: this.player.y };
-      const actors = this.coop ? this.coop.actors.map(a => a.player).filter(p => p.hp > 0) : [this.player];
+      const actors = [this.player];
       const spread = Math.max(0, ...actors.map(p => Math.hypot(p.x - center.x, p.y - center.y)));
-      const end = Math.max(this.coop ? 360 : 290, spread + 80);
+      const end = Math.max(290, spread + 80);
       this.storm = { ...center, age: 0, tick: 1, start: Math.max(750, end + 350), end, r: Math.max(750, end + 350) };
       this.stormDone = true;
       this.audio.sound("boss_warn", 0.7, 0.7);
@@ -7415,11 +7037,9 @@ class mi {
   }
   bossLevelScale() {
     const levels = [this.level];
-    if (this.coop) this.forActors(() => levels.push(this.level));
     return V(Math.sqrt(Math.max(1, ...levels) / 20), 0.85, 2.5);
   }
   heal(A) {
-    if (this.coop && this.player.hp <= 0) return 0;
     const g = this.player.hp;
     return (
       (this.player.hp = Math.min(this.stats.hp, this.player.hp + Math.max(0, A) * this.rules.healing)),
@@ -7428,8 +7048,7 @@ class mi {
   }
   start(A = this.character, g = this.startWeapon, B = this.difficulty) {
     this.eventWave = 0; this.storm = null;
-    (this.coop = void 0),
-      this.blades.clear(),
+    this.blades.clear(),
       (this.runTalents = { ...this.save.data.talents }),
       (A = V(Math.floor(Number.isFinite(A) ? A : 0), 0, J.length - 1)),
       (this.character = A),
@@ -7575,23 +7194,6 @@ class mi {
             break;
         }
     }
-    if (this.coop && !E) {
-      const U = A >= 8 ? 420 : g === void 0 ? 340 : 180;
-      if (this.coop.actors.some((M) => M.player.hp > 0 && Math.hypot(M.player.x - a, M.player.y - t) < U)) {
-        let M = -1;
-        for (let r = 0; r < 24; r++) {
-          const Y = r * 2.399963,
-            c = V(Math.cos(Y) * ARX * 0.97, -ARX, ARX),
-            R = V(this.yMid + Math.sin(Y) * ARY * 0.95, this.yMid - ARY, this.yMid + ARY),
-            G = Math.min(
-              ...this.coop.actors
-                .filter((n) => n.player.hp > 0)
-                .map((n) => Math.hypot(n.player.x - c, n.player.y - R)),
-            );
-          G > M && ((M = G), (a = c), (t = R));
-        }
-      }
-    }
     this.maxEnemyRadius = Math.max(this.maxEnemyRadius, Q.radius);
     const h = 1 + Math.max(0, this.wave - 1) * 0.14 * (DV("balance", "lpwelle") ?? 1.35),
       dw = 0.045 * (DV("balance", "schadenwelle") ?? 1.35);
@@ -7658,7 +7260,7 @@ class mi {
     A === 7 && ((i.hp = i.maxHp *= DV("balance", "elitelp") ?? 1.9), (i.damage *= DV("balance", "eliteschaden") ?? 1.5));
     return (
       A >= 8 &&
-        ((i.hp = i.maxHp = Q.hp * (1 + Math.max(0, this.wave - 20) * 0.2) * this.rules.bossHp * (DV("balance", "bosslp") ?? 2.4) * (this.coop ? 1.65 : 1) * this.bossLevelScale()),
+        ((i.hp = i.maxHp = Q.hp * (1 + Math.max(0, this.wave - 20) * 0.2) * this.rules.bossHp * (DV("balance", "bosslp") ?? 2.4) * this.bossLevelScale()),
         (i.damage *= (DV("balance", "bossschaden") ?? 1.5) * V(Math.sqrt(this.bossLevelScale()), 0.95, 1.35)),
         (i.cd = 2),
         (i.spawn = i.spawnMax = E ? 0 : 1.8)),
@@ -8296,7 +7898,7 @@ class mi {
     g.fresh.length && (this.shake = Math.max(this.shake, 3));
     const B = g.y - 660,
       E = g.y + 660;
-    for (const I of this.coop ? this.coop.actors.map((C) => C.player) : [this.player])
+    for (const I of [this.player])
       I.y < B && (I.y = B), I.y > E && (I.y = E);
     const o = g.y - 640,
       i = g.y + 640;
@@ -8965,19 +8567,10 @@ class mi {
     g.dashBuf > 0 && ((g.dashBuf -= A), this.dashTime <= 0 && this.dashCharges > 0 && this.dash());
     const i = g.x,
       I = g.y;
-    if (
-      ((g.face = rg(g.vx, g.face)),
+    (g.face = rg(g.vx, g.face)),
       (this.climbState.active
         ? ((g.x = V(g.x + g.vx * A, -this.climbHalf(940), this.climbHalf(940))), (g.y = V(g.y + g.vy * A, this.yMid - 660, this.yMid + 660)))
-        : ((g.x += g.vx * A), (g.y += g.vy * A), arkClamp(g, 18))),
-      this.coop)
-    ) {
-      const Q = this.coop.actors[1 - this.coop.current].player;
-      Q !== g &&
-        Q.hp > 0 &&
-        g.hp > 0 &&
-        ((g.x = V(g.x, Q.x - XA.x, Q.x + XA.x)), (g.y = V(g.y, Q.y - XA.y, Q.y + XA.y)));
-    }
+        : ((g.x += g.vx * A), (g.y += g.vy * A), arkClamp(g, 18)));
     Math.hypot(g.vx, g.vy) > 1 && (HA(g, 14.5, this.map), this.climbState.active || arkClamp(g, 18));
     const C = Math.hypot(g.x - i, g.y - I);
     this.dashTime <= 0 && (g.walk = Yg(g.walk, C)),
@@ -9131,7 +8724,7 @@ class mi {
       mobile: this.mobile,
       enemies: this.enemies.count,
       quality: g.quality,
-      views: this.coop ? 2 : 1,
+      views: 1,
     };
     const B = W * (this.showcase && this.showcase.life > 0 ? 0.32 : 1);
     this.fx.update(B);
@@ -9150,7 +8743,6 @@ class mi {
       (this.beams = this.beams.filter((C) => (C.life -= A) > 0)),
       this.forkBolts.length && (this.forkBolts = this.forkBolts.filter((C) => (C.life -= A) > 0)),
       this.forkHits.length && (this.forkHits = this.forkHits.filter((C) => (C.life -= A) > 0)),
-      this.phase === "hub" && this.updateHub(A),
       this.phase !== "combat")
     )
       return;
@@ -9159,20 +8751,7 @@ class mi {
       (this.clearHold -= A), this.clearHold <= 0 && this.clearHoldDone && this.clearHoldDone();
       return;
     }
-    if (this.coop && (!this.showcase || this.showcase.life <= 0)) {
-      this.coop.save();
-      const C = this.coop.actors.findIndex((Q) => !!Q.pendingShowcase);
-      C >= 0 &&
-        this.withActor(C, () => {
-          const Q = this.pendingShowcase;
-          (this.showcase = { ...Q, life: 1.85, max: 1.85, serial: ++this.purchaseSerial }),
-            (this.pendingShowcase = void 0),
-            this.acquisitionShockwave(Q.tier),
-            this.audio.sound(Q.upgraded ? "upgrade" : "acquire"),
-            this.onChange();
-        });
-    }
-    this.coop && this.coop.activate(0), (this.procBudget = 90);
+    this.procBudget = 90;
     const E = W * (this.showcase && this.showcase.life > 0 ? 0.32 : 1);
     (this.streakTime = Math.max(0, this.streakTime - A)),
       this.streakTime || (this.killStreak = 0),
@@ -9256,9 +8835,7 @@ class mi {
           }
       }
       if (C.enemy) {
-        const t = this.coop
-          ? this.coop.actors.findIndex((h) => h.player.hp > 0 && H(C, h.player) < C.r + 14.5)
-          : H(C, o) < C.r + 14.5
+        const t = H(C, o) < C.r + 14.5
             ? 0
             : -1;
         t >= 0 && (this.hurtActor(t, C.damage, C.px, C.py), (C.active = !1));
@@ -9390,15 +8967,8 @@ class mi {
         }),
       ),
       (this.highEnemies = Math.max(this.highEnemies, this.enemies.count)),
-      this.coop)
+      !1)
     ) {
-      if ((this.coop.tickRevive(A), this.phase !== "combat")) return;
-      this.coop.save();
-      const C = this.coop.actors.findIndex((Q) => Q.player.hp > 0 && Q.pendingLevels > 0);
-      if (C >= 0) {
-        this.coop.activate(C), this.openLevel();
-        return;
-      }
     } else {
       if (o.hp <= 0) {
         this.finish(!1);
@@ -9786,51 +9356,8 @@ class mi {
       this.particle(this.player.x, this.player.y, "#a4f0d4", 22, 1.3),
       this.pendingLevels ? this.openLevel() : this.setPhase("combat"));
   }
-  endCoopWave() {
-    const salvage = Math.max(0, this.scrapBudget * 0.55 - this.scrapDropped) * this.rules.economy / this.coop.actors.length;
-    this.forActors(() => { this.money += salvage; }, true);
-    if (
-      (this.loot.each((A) => {
-        this.withActor(this.nearestActor(A), () => {
-          A.kind === 0 && this.gainXP(A.value),
-            A.kind === 1 && (this.money += A.value * this.rules.economy),
-            A.kind === 4 && this.collectCapsule();
-        }),
-          (A.active = !1);
-      }),
-      this.forActors(() => {
-        (this.money +=
-          (12 + Math.floor(this.wave * 2) + this.stats.economy + this.riskBonus) * this.rules.economy),
-          (this.turrets = []),
-          this.player.hp <= 0 && ((this.player.hp = this.stats.hp * 0.4), (this.player.invuln = 2)),
-          this.makeShop();
-      }, !0),
-      (this.riskBonus = 0),
-      (this.danger = !1),
-      this.enemies.clear(),
-      (this.foeBursts = []),
-      this.projectiles.clear(),
-      this.blades.clear(),
-      (this.zones = []),
-      (this.ults = []),
-      this.wave >= 20 && !this.endless)
-    ) {
-      this.finish(!0);
-      return;
-    }
-    nsMoment("WELLE " + String(this.wave).padStart(2, "0") + " ÜBERSTANDEN", "DIE WERKSTATT HAT GEÖFFNET", this.save.data.settings.reducedMotion),
-      this.audio.sound("wave_clear", 0.9),
-      (this.clearHold = WAVE_CLEAR_HOLD),
-      (this.clearHoldDone = () => {
-        (this.clearHoldDone = null), this.coop.beginShop(), [4, 9, 14].includes(this.wave) && this.setPhase("risk");
-      });
-  }
   endWave() {
     this.storm = null;
-    if (this.coop) {
-      this.endCoopWave();
-      return;
-    }
     if (
       (this.loot.each((A) => {
         if (
@@ -10197,8 +9724,7 @@ class mi {
     this.setPhase("shop");
   }
   nextWave() {
-    this.coop?.advanceShop() ||
-      (this.wave++,
+    (this.wave++,
       (this.waveTime = 0),
       (this.envTime = 4),
       (this.formationTimer = 6),
@@ -10220,8 +9746,7 @@ class mi {
       this.saveCheckpoint());
   }
   saveCheckpoint() {
-    this.coop ||
-      this.testRun ||
+    this.testRun ||
       this.god ||
       this.phase !== "combat" ||
       ((this.save.data.checkpoint = {
@@ -10323,13 +9848,8 @@ class mi {
             Qg(g.difficultyClears, this.character),
             this.runDifficulty,
           )),
-        A && this.coop)
-      )
-        for (const E of this.coop.actors)
-          g.difficultyClears[String(E.character)] = Math.max(
-            Qg(g.difficultyClears, E.character),
-            this.runDifficulty,
-          );
+        !1)
+      );
       g.history.unshift({
         wave: this.wave,
         kills: this.kills,
@@ -10356,9 +9876,7 @@ class mi {
   }
   continueEndless() {
     (this.endless = !0),
-      this.coop
-        ? (this.forActors(() => this.makeShop(), !0), this.coop.beginShop())
-        : (this.makeShop(), this.setPhase("shop"));
+      this.makeShop(), this.setPhase("shop");
   }
 }
 const LA = [
@@ -10607,470 +10125,6 @@ function ji(e) {
   }
   return (g.dataset.footprintShadows = String(Gg[e].length)), g;
 }
-const ui = 1672,
-  Oi = 941,
-  Hi = { x: -324, y: -1389, w: 2320, h: 3720 },
-  fi = JSON.parse('[{"x":14,"y":455,"w":1,"h":43,"sort":497,"tag":"werkstatt","sx":0,"sy":0},{"x":15,"y":371,"w":1,"h":131,"sort":501,"tag":"werkstatt","sx":3,"sy":0},{"x":16,"y":287,"w":1,"h":219,"sort":505,"tag":"werkstatt","sx":6,"sy":0},{"x":17,"y":203,"w":1,"h":307,"sort":509,"tag":"werkstatt","sx":9,"sy":0},{"x":18,"y":160,"w":1,"h":354,"sort":513,"tag":"werkstatt","sx":12,"sy":0},{"x":19,"y":158,"w":1,"h":360,"sort":517,"tag":"werkstatt","sx":15,"sy":0},{"x":20,"y":158,"w":1,"h":364,"sort":521,"tag":"werkstatt","sx":18,"sy":0},{"x":21,"y":157,"w":1,"h":370,"sort":526,"tag":"werkstatt","sx":21,"sy":0},{"x":22,"y":157,"w":1,"h":374,"sort":530,"tag":"werkstatt","sx":24,"sy":0},{"x":23,"y":157,"w":1,"h":378,"sort":534,"tag":"werkstatt","sx":27,"sy":0},{"x":24,"y":157,"w":1,"h":382,"sort":538,"tag":"werkstatt","sx":30,"sy":0},{"x":25,"y":157,"w":1,"h":386,"sort":542,"tag":"werkstatt","sx":33,"sy":0},{"x":26,"y":156,"w":1,"h":391,"sort":546,"tag":"werkstatt","sx":36,"sy":0},{"x":27,"y":156,"w":1,"h":395,"sort":550,"tag":"werkstatt","sx":39,"sy":0},{"x":28,"y":156,"w":1,"h":400,"sort":555,"tag":"werkstatt","sx":42,"sy":0},{"x":29,"y":156,"w":1,"h":404,"sort":559,"tag":"werkstatt","sx":45,"sy":0},{"x":30,"y":156,"w":1,"h":408,"sort":563,"tag":"werkstatt","sx":48,"sy":0},{"x":31,"y":156,"w":1,"h":412,"sort":567,"tag":"werkstatt","sx":51,"sy":0},{"x":32,"y":156,"w":1,"h":416,"sort":571,"tag":"werkstatt","sx":54,"sy":0},{"x":33,"y":156,"w":1,"h":420,"sort":575,"tag":"werkstatt","sx":57,"sy":0},{"x":34,"y":156,"w":1,"h":424,"sort":579,"tag":"werkstatt","sx":60,"sy":0},{"x":35,"y":155,"w":1,"h":428,"sort":582,"tag":"werkstatt","sx":63,"sy":0},{"x":36,"y":155,"w":2,"h":430,"sort":584,"tag":"werkstatt","sx":66,"sy":0},{"x":38,"y":153,"w":24,"h":433,"sort":585,"tag":"werkstatt","sx":70,"sy":0},{"x":62,"y":150,"w":24,"h":436,"sort":585,"tag":"werkstatt","sx":96,"sy":0},{"x":86,"y":147,"w":22,"h":439,"sort":585,"tag":"werkstatt","sx":122,"sy":0},{"x":108,"y":147,"w":5,"h":438,"sort":584,"tag":"werkstatt","sx":146,"sy":0},{"x":113,"y":146,"w":5,"h":438,"sort":583,"tag":"werkstatt","sx":153,"sy":0},{"x":118,"y":146,"w":5,"h":437,"sort":582,"tag":"werkstatt","sx":160,"sy":0},{"x":123,"y":145,"w":5,"h":437,"sort":581,"tag":"werkstatt","sx":167,"sy":0},{"x":128,"y":145,"w":5,"h":436,"sort":580,"tag":"werkstatt","sx":174,"sy":0},{"x":133,"y":144,"w":6,"h":436,"sort":579,"tag":"werkstatt","sx":181,"sy":0},{"x":139,"y":143,"w":5,"h":436,"sort":578,"tag":"werkstatt","sx":189,"sy":0},{"x":144,"y":143,"w":5,"h":435,"sort":577,"tag":"werkstatt","sx":196,"sy":0},{"x":149,"y":126,"w":5,"h":451,"sort":576,"tag":"werkstatt","sx":203,"sy":0},{"x":154,"y":77,"w":5,"h":499,"sort":575,"tag":"werkstatt","sx":210,"sy":0},{"x":159,"y":76,"w":5,"h":499,"sort":574,"tag":"werkstatt","sx":217,"sy":0},{"x":164,"y":76,"w":5,"h":498,"sort":573,"tag":"werkstatt","sx":224,"sy":0},{"x":169,"y":76,"w":5,"h":497,"sort":572,"tag":"werkstatt","sx":231,"sy":0},{"x":174,"y":75,"w":5,"h":497,"sort":571,"tag":"werkstatt","sx":238,"sy":0},{"x":179,"y":75,"w":5,"h":496,"sort":570,"tag":"werkstatt","sx":245,"sy":0},{"x":184,"y":75,"w":5,"h":495,"sort":569,"tag":"werkstatt","sx":252,"sy":0},{"x":189,"y":75,"w":6,"h":494,"sort":568,"tag":"werkstatt","sx":259,"sy":0},{"x":195,"y":75,"w":5,"h":493,"sort":567,"tag":"werkstatt","sx":267,"sy":0},{"x":200,"y":74,"w":5,"h":493,"sort":566,"tag":"werkstatt","sx":274,"sy":0},{"x":205,"y":74,"w":5,"h":492,"sort":565,"tag":"werkstatt","sx":281,"sy":0},{"x":210,"y":74,"w":5,"h":491,"sort":564,"tag":"werkstatt","sx":288,"sy":0},{"x":215,"y":77,"w":5,"h":487,"sort":563,"tag":"werkstatt","sx":295,"sy":0},{"x":220,"y":83,"w":24,"h":480,"sort":562,"tag":"werkstatt","sx":302,"sy":0},{"x":244,"y":112,"w":1,"h":451,"sort":562,"tag":"werkstatt","sx":328,"sy":0},{"x":245,"y":113,"w":24,"h":449,"sort":561,"tag":"werkstatt","sx":331,"sy":0},{"x":269,"y":126,"w":24,"h":436,"sort":561,"tag":"werkstatt","sx":357,"sy":0},{"x":293,"y":126,"w":24,"h":436,"sort":561,"tag":"werkstatt","sx":383,"sy":0},{"x":317,"y":126,"w":7,"h":436,"sort":561,"tag":"werkstatt","sx":409,"sy":0},{"x":324,"y":126,"w":24,"h":435,"sort":560,"tag":"werkstatt","sx":418,"sy":0},{"x":348,"y":126,"w":24,"h":435,"sort":560,"tag":"werkstatt","sx":444,"sy":0},{"x":372,"y":126,"w":20,"h":435,"sort":560,"tag":"werkstatt","sx":470,"sy":0},{"x":392,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":492,"sy":0},{"x":416,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":518,"sy":0},{"x":440,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":544,"sy":0},{"x":464,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":570,"sy":0},{"x":488,"y":169,"w":4,"h":391,"sort":559,"tag":"werkstatt","sx":596,"sy":0},{"x":492,"y":178,"w":7,"h":381,"sort":558,"tag":"werkstatt","sx":602,"sy":0},{"x":499,"y":194,"w":1,"h":339,"sort":532,"tag":"werkstatt","sx":611,"sy":0},{"x":500,"y":197,"w":8,"h":302,"sort":498,"tag":"werkstatt","sx":614,"sy":0},{"x":508,"y":215,"w":9,"h":283,"sort":497,"tag":"werkstatt","sx":624,"sy":0},{"x":517,"y":236,"w":2,"h":261,"sort":496,"tag":"werkstatt","sx":635,"sy":0},{"x":519,"y":240,"w":1,"h":255,"sort":494,"tag":"werkstatt","sx":639,"sy":0},{"x":520,"y":243,"w":1,"h":233,"sort":475,"tag":"werkstatt","sx":642,"sy":0},{"x":521,"y":245,"w":1,"h":194,"sort":438,"tag":"werkstatt","sx":645,"sy":0},{"x":522,"y":247,"w":1,"h":155,"sort":401,"tag":"werkstatt","sx":648,"sy":0},{"x":523,"y":249,"w":1,"h":116,"sort":364,"tag":"werkstatt","sx":651,"sy":0},{"x":524,"y":252,"w":1,"h":110,"sort":361,"tag":"werkstatt","sx":654,"sy":0},{"x":525,"y":254,"w":1,"h":97,"sort":350,"tag":"werkstatt","sx":657,"sy":0},{"x":526,"y":256,"w":1,"h":58,"sort":313,"tag":"werkstatt","sx":660,"sy":0},{"x":527,"y":259,"w":1,"h":18,"sort":276,"tag":"werkstatt","sx":663,"sy":0},{"x":658,"y":132,"w":1,"h":192,"sort":323,"tag":"seilbahn","sx":666,"sy":0},{"x":659,"y":129,"w":2,"h":197,"sort":325,"tag":"seilbahn","sx":669,"sy":0},{"x":661,"y":109,"w":24,"h":218,"sort":326,"tag":"seilbahn","sx":673,"sy":0},{"x":685,"y":90,"w":24,"h":237,"sort":326,"tag":"seilbahn","sx":699,"sy":0},{"x":709,"y":70,"w":24,"h":257,"sort":326,"tag":"seilbahn","sx":725,"sy":0},{"x":733,"y":56,"w":24,"h":271,"sort":326,"tag":"seilbahn","sx":751,"sy":0},{"x":757,"y":43,"w":24,"h":284,"sort":326,"tag":"seilbahn","sx":777,"sy":0},{"x":781,"y":29,"w":24,"h":298,"sort":326,"tag":"seilbahn","sx":803,"sy":0},{"x":805,"y":16,"w":24,"h":311,"sort":326,"tag":"seilbahn","sx":829,"sy":0},{"x":829,"y":12,"w":24,"h":315,"sort":326,"tag":"seilbahn","sx":855,"sy":0},{"x":853,"y":17,"w":24,"h":310,"sort":326,"tag":"seilbahn","sx":881,"sy":0},{"x":877,"y":24,"w":24,"h":303,"sort":326,"tag":"seilbahn","sx":907,"sy":0},{"x":901,"y":31,"w":24,"h":296,"sort":326,"tag":"seilbahn","sx":933,"sy":0},{"x":925,"y":46,"w":24,"h":281,"sort":326,"tag":"seilbahn","sx":959,"sy":0},{"x":949,"y":70,"w":24,"h":257,"sort":326,"tag":"seilbahn","sx":985,"sy":0},{"x":973,"y":93,"w":24,"h":234,"sort":326,"tag":"seilbahn","sx":1011,"sy":0},{"x":997,"y":117,"w":1,"h":210,"sort":326,"tag":"seilbahn","sx":1037,"sy":0},{"x":998,"y":118,"w":2,"h":208,"sort":325,"tag":"seilbahn","sx":1040,"sy":0},{"x":1000,"y":121,"w":1,"h":203,"sort":323,"tag":"seilbahn","sx":1044,"sy":0},{"x":1198,"y":380,"w":1,"h":22,"sort":401,"tag":"unterkunft","sx":1047,"sy":0},{"x":1199,"y":362,"w":1,"h":45,"sort":406,"tag":"unterkunft","sx":1050,"sy":0},{"x":1200,"y":343,"w":1,"h":69,"sort":411,"tag":"unterkunft","sx":1053,"sy":0},{"x":1201,"y":325,"w":1,"h":92,"sort":416,"tag":"unterkunft","sx":1056,"sy":0},{"x":1202,"y":306,"w":1,"h":117,"sort":422,"tag":"unterkunft","sx":1059,"sy":0},{"x":1203,"y":288,"w":1,"h":140,"sort":427,"tag":"unterkunft","sx":1062,"sy":0},{"x":1204,"y":270,"w":1,"h":163,"sort":432,"tag":"unterkunft","sx":1065,"sy":0},{"x":1205,"y":251,"w":1,"h":187,"sort":437,"tag":"unterkunft","sx":1068,"sy":0},{"x":1206,"y":233,"w":1,"h":210,"sort":442,"tag":"unterkunft","sx":1071,"sy":0},{"x":1207,"y":214,"w":1,"h":235,"sort":448,"tag":"unterkunft","sx":1074,"sy":0},{"x":1208,"y":196,"w":1,"h":258,"sort":453,"tag":"unterkunft","sx":1077,"sy":0},{"x":1209,"y":178,"w":1,"h":281,"sort":458,"tag":"unterkunft","sx":1080,"sy":0},{"x":1210,"y":168,"w":1,"h":294,"sort":461,"tag":"unterkunft","sx":1083,"sy":0},{"x":1211,"y":166,"w":1,"h":298,"sort":463,"tag":"unterkunft","sx":1086,"sy":0},{"x":1212,"y":164,"w":3,"h":301,"sort":464,"tag":"unterkunft","sx":1089,"sy":0},{"x":1215,"y":163,"w":3,"h":303,"sort":465,"tag":"unterkunft","sx":1094,"sy":0},{"x":1218,"y":162,"w":3,"h":305,"sort":466,"tag":"unterkunft","sx":1099,"sy":0},{"x":1221,"y":161,"w":3,"h":307,"sort":467,"tag":"unterkunft","sx":1104,"sy":0},{"x":1224,"y":159,"w":3,"h":310,"sort":468,"tag":"unterkunft","sx":1109,"sy":0},{"x":1227,"y":158,"w":3,"h":312,"sort":469,"tag":"unterkunft","sx":1114,"sy":0},{"x":1230,"y":157,"w":2,"h":314,"sort":470,"tag":"unterkunft","sx":1119,"sy":0},{"x":1232,"y":156,"w":3,"h":316,"sort":471,"tag":"unterkunft","sx":1123,"sy":0},{"x":1235,"y":156,"w":1,"h":317,"sort":472,"tag":"unterkunft","sx":1128,"sy":0},{"x":1236,"y":155,"w":1,"h":324,"sort":478,"tag":"unterkunft","sx":1131,"sy":0},{"x":1237,"y":155,"w":1,"h":371,"sort":525,"tag":"unterkunft","sx":1134,"sy":0},{"x":1238,"y":154,"w":3,"h":373,"sort":526,"tag":"unterkunft","sx":1137,"sy":0},{"x":1241,"y":152,"w":4,"h":376,"sort":527,"tag":"unterkunft","sx":1142,"sy":0},{"x":1245,"y":151,"w":3,"h":378,"sort":528,"tag":"unterkunft","sx":1148,"sy":0},{"x":1248,"y":149,"w":3,"h":381,"sort":529,"tag":"unterkunft","sx":1153,"sy":0},{"x":1251,"y":148,"w":3,"h":383,"sort":530,"tag":"unterkunft","sx":1158,"sy":0},{"x":1254,"y":147,"w":3,"h":385,"sort":531,"tag":"unterkunft","sx":1163,"sy":0},{"x":1257,"y":145,"w":4,"h":388,"sort":532,"tag":"unterkunft","sx":1168,"sy":0},{"x":1261,"y":144,"w":3,"h":390,"sort":533,"tag":"unterkunft","sx":1174,"sy":0},{"x":1264,"y":143,"w":3,"h":392,"sort":534,"tag":"unterkunft","sx":1179,"sy":0},{"x":1267,"y":142,"w":3,"h":394,"sort":535,"tag":"unterkunft","sx":1184,"sy":0},{"x":1270,"y":140,"w":3,"h":397,"sort":536,"tag":"unterkunft","sx":1189,"sy":0},{"x":1273,"y":139,"w":4,"h":399,"sort":537,"tag":"unterkunft","sx":1194,"sy":0},{"x":1277,"y":137,"w":3,"h":402,"sort":538,"tag":"unterkunft","sx":1200,"sy":0},{"x":1280,"y":136,"w":3,"h":404,"sort":539,"tag":"unterkunft","sx":1205,"sy":0},{"x":1283,"y":130,"w":3,"h":411,"sort":540,"tag":"unterkunft","sx":1210,"sy":0},{"x":1286,"y":87,"w":3,"h":455,"sort":541,"tag":"unterkunft","sx":1215,"sy":0},{"x":1289,"y":76,"w":4,"h":467,"sort":542,"tag":"unterkunft","sx":1220,"sy":0},{"x":1293,"y":76,"w":3,"h":468,"sort":543,"tag":"unterkunft","sx":1226,"sy":0},{"x":1296,"y":76,"w":3,"h":469,"sort":544,"tag":"unterkunft","sx":1231,"sy":0},{"x":1299,"y":76,"w":3,"h":470,"sort":545,"tag":"unterkunft","sx":1236,"sy":0},{"x":1302,"y":76,"w":3,"h":471,"sort":546,"tag":"unterkunft","sx":1241,"sy":0},{"x":1305,"y":76,"w":4,"h":472,"sort":547,"tag":"unterkunft","sx":1246,"sy":0},{"x":1309,"y":76,"w":3,"h":473,"sort":548,"tag":"unterkunft","sx":1252,"sy":0},{"x":1312,"y":76,"w":3,"h":474,"sort":549,"tag":"unterkunft","sx":1257,"sy":0},{"x":1315,"y":76,"w":3,"h":475,"sort":550,"tag":"unterkunft","sx":1262,"sy":0},{"x":1318,"y":76,"w":3,"h":476,"sort":551,"tag":"unterkunft","sx":1267,"sy":0},{"x":1321,"y":76,"w":4,"h":477,"sort":552,"tag":"unterkunft","sx":1272,"sy":0},{"x":1325,"y":76,"w":3,"h":478,"sort":553,"tag":"unterkunft","sx":1278,"sy":0},{"x":1328,"y":76,"w":3,"h":479,"sort":554,"tag":"unterkunft","sx":1283,"sy":0},{"x":1331,"y":76,"w":3,"h":480,"sort":555,"tag":"unterkunft","sx":1288,"sy":0},{"x":1334,"y":76,"w":3,"h":481,"sort":556,"tag":"unterkunft","sx":1293,"sy":0},{"x":1337,"y":76,"w":4,"h":482,"sort":557,"tag":"unterkunft","sx":1298,"sy":0},{"x":1341,"y":76,"w":3,"h":483,"sort":558,"tag":"unterkunft","sx":1304,"sy":0},{"x":1344,"y":76,"w":3,"h":484,"sort":559,"tag":"unterkunft","sx":1309,"sy":0},{"x":1347,"y":76,"w":4,"h":485,"sort":560,"tag":"unterkunft","sx":1314,"sy":0},{"x":1351,"y":76,"w":4,"h":486,"sort":561,"tag":"unterkunft","sx":1320,"sy":0},{"x":1355,"y":76,"w":3,"h":487,"sort":562,"tag":"unterkunft","sx":1326,"sy":0},{"x":1358,"y":76,"w":4,"h":488,"sort":563,"tag":"unterkunft","sx":1331,"sy":0},{"x":1362,"y":77,"w":3,"h":488,"sort":564,"tag":"unterkunft","sx":1337,"sy":0},{"x":1365,"y":109,"w":4,"h":457,"sort":565,"tag":"unterkunft","sx":1342,"sy":0},{"x":1369,"y":136,"w":4,"h":431,"sort":566,"tag":"unterkunft","sx":1348,"sy":0},{"x":1373,"y":137,"w":3,"h":431,"sort":567,"tag":"unterkunft","sx":1354,"sy":0},{"x":1376,"y":138,"w":4,"h":431,"sort":568,"tag":"unterkunft","sx":1359,"sy":0},{"x":1380,"y":140,"w":3,"h":430,"sort":569,"tag":"unterkunft","sx":1365,"sy":0},{"x":1383,"y":141,"w":4,"h":430,"sort":570,"tag":"unterkunft","sx":1370,"sy":0},{"x":1387,"y":142,"w":4,"h":430,"sort":571,"tag":"unterkunft","sx":1376,"sy":0},{"x":1391,"y":143,"w":3,"h":430,"sort":572,"tag":"unterkunft","sx":1382,"sy":0},{"x":1394,"y":144,"w":4,"h":430,"sort":573,"tag":"unterkunft","sx":1387,"sy":0},{"x":1398,"y":146,"w":3,"h":429,"sort":574,"tag":"unterkunft","sx":1393,"sy":0},{"x":1401,"y":147,"w":4,"h":429,"sort":575,"tag":"unterkunft","sx":1398,"sy":0},{"x":1405,"y":148,"w":4,"h":429,"sort":576,"tag":"unterkunft","sx":1404,"sy":0},{"x":1409,"y":149,"w":3,"h":429,"sort":577,"tag":"unterkunft","sx":1410,"sy":0},{"x":1412,"y":150,"w":4,"h":429,"sort":578,"tag":"unterkunft","sx":1415,"sy":0},{"x":1416,"y":152,"w":3,"h":428,"sort":579,"tag":"unterkunft","sx":1421,"sy":0},{"x":1419,"y":153,"w":4,"h":428,"sort":580,"tag":"unterkunft","sx":1426,"sy":0},{"x":1423,"y":154,"w":4,"h":428,"sort":581,"tag":"unterkunft","sx":1432,"sy":0},{"x":1427,"y":155,"w":3,"h":428,"sort":582,"tag":"unterkunft","sx":1438,"sy":0},{"x":1430,"y":156,"w":4,"h":428,"sort":583,"tag":"unterkunft","sx":1443,"sy":0},{"x":1434,"y":158,"w":3,"h":427,"sort":584,"tag":"unterkunft","sx":1449,"sy":0},{"x":1437,"y":159,"w":4,"h":427,"sort":585,"tag":"unterkunft","sx":1454,"sy":0},{"x":1441,"y":160,"w":4,"h":427,"sort":586,"tag":"unterkunft","sx":1460,"sy":0},{"x":1445,"y":161,"w":3,"h":427,"sort":587,"tag":"unterkunft","sx":1466,"sy":0},{"x":1448,"y":162,"w":4,"h":427,"sort":588,"tag":"unterkunft","sx":1471,"sy":0},{"x":1452,"y":164,"w":3,"h":426,"sort":589,"tag":"unterkunft","sx":1477,"sy":0},{"x":1455,"y":165,"w":4,"h":426,"sort":590,"tag":"unterkunft","sx":1482,"sy":0},{"x":1459,"y":166,"w":4,"h":426,"sort":591,"tag":"unterkunft","sx":1488,"sy":0},{"x":1463,"y":167,"w":3,"h":426,"sort":592,"tag":"unterkunft","sx":1494,"sy":0},{"x":1466,"y":168,"w":4,"h":426,"sort":593,"tag":"unterkunft","sx":1499,"sy":0},{"x":1470,"y":170,"w":3,"h":425,"sort":594,"tag":"unterkunft","sx":1505,"sy":0},{"x":1473,"y":171,"w":4,"h":425,"sort":595,"tag":"unterkunft","sx":1510,"sy":0},{"x":1477,"y":172,"w":4,"h":425,"sort":596,"tag":"unterkunft","sx":1516,"sy":0},{"x":1481,"y":173,"w":3,"h":425,"sort":597,"tag":"unterkunft","sx":1522,"sy":0},{"x":1484,"y":174,"w":4,"h":425,"sort":598,"tag":"unterkunft","sx":1527,"sy":0},{"x":1488,"y":176,"w":3,"h":424,"sort":599,"tag":"unterkunft","sx":1533,"sy":0},{"x":1491,"y":177,"w":4,"h":424,"sort":600,"tag":"unterkunft","sx":1538,"sy":0},{"x":1495,"y":178,"w":4,"h":424,"sort":601,"tag":"unterkunft","sx":1544,"sy":0},{"x":1499,"y":179,"w":3,"h":424,"sort":602,"tag":"unterkunft","sx":1550,"sy":0},{"x":1502,"y":180,"w":4,"h":424,"sort":603,"tag":"unterkunft","sx":1555,"sy":0},{"x":1506,"y":182,"w":3,"h":423,"sort":604,"tag":"unterkunft","sx":1561,"sy":0},{"x":1509,"y":183,"w":4,"h":423,"sort":605,"tag":"unterkunft","sx":1566,"sy":0},{"x":1513,"y":184,"w":4,"h":423,"sort":606,"tag":"unterkunft","sx":1572,"sy":0},{"x":1517,"y":185,"w":3,"h":423,"sort":607,"tag":"unterkunft","sx":1578,"sy":0},{"x":1520,"y":186,"w":4,"h":423,"sort":608,"tag":"unterkunft","sx":1583,"sy":0},{"x":1524,"y":188,"w":3,"h":422,"sort":609,"tag":"unterkunft","sx":1589,"sy":0},{"x":1527,"y":189,"w":4,"h":422,"sort":610,"tag":"unterkunft","sx":1594,"sy":0},{"x":1531,"y":190,"w":4,"h":422,"sort":611,"tag":"unterkunft","sx":1600,"sy":0},{"x":1535,"y":191,"w":3,"h":422,"sort":612,"tag":"unterkunft","sx":1606,"sy":0},{"x":1538,"y":192,"w":4,"h":422,"sort":613,"tag":"unterkunft","sx":1611,"sy":0},{"x":1542,"y":194,"w":3,"h":421,"sort":614,"tag":"unterkunft","sx":1617,"sy":0},{"x":1545,"y":195,"w":7,"h":421,"sort":615,"tag":"unterkunft","sx":1622,"sy":0},{"x":1552,"y":197,"w":3,"h":418,"sort":614,"tag":"unterkunft","sx":1631,"sy":0},{"x":1555,"y":198,"w":3,"h":416,"sort":613,"tag":"unterkunft","sx":1636,"sy":0},{"x":1558,"y":199,"w":3,"h":414,"sort":612,"tag":"unterkunft","sx":1641,"sy":0},{"x":1561,"y":200,"w":4,"h":412,"sort":611,"tag":"unterkunft","sx":1646,"sy":0},{"x":1565,"y":201,"w":3,"h":410,"sort":610,"tag":"unterkunft","sx":1652,"sy":0},{"x":1568,"y":202,"w":3,"h":408,"sort":609,"tag":"unterkunft","sx":1657,"sy":0},{"x":1571,"y":203,"w":3,"h":406,"sort":608,"tag":"unterkunft","sx":1662,"sy":0},{"x":1574,"y":204,"w":4,"h":404,"sort":607,"tag":"unterkunft","sx":1667,"sy":0},{"x":1578,"y":205,"w":3,"h":402,"sort":606,"tag":"unterkunft","sx":1673,"sy":0},{"x":1581,"y":206,"w":3,"h":400,"sort":605,"tag":"unterkunft","sx":1678,"sy":0},{"x":1584,"y":206,"w":3,"h":399,"sort":604,"tag":"unterkunft","sx":1683,"sy":0},{"x":1587,"y":207,"w":3,"h":397,"sort":603,"tag":"unterkunft","sx":1688,"sy":0},{"x":1590,"y":208,"w":4,"h":395,"sort":602,"tag":"unterkunft","sx":1693,"sy":0},{"x":1594,"y":208,"w":3,"h":394,"sort":601,"tag":"unterkunft","sx":1699,"sy":0},{"x":1597,"y":209,"w":3,"h":392,"sort":600,"tag":"unterkunft","sx":1704,"sy":0},{"x":1600,"y":210,"w":3,"h":390,"sort":599,"tag":"unterkunft","sx":1709,"sy":0},{"x":1603,"y":210,"w":4,"h":389,"sort":598,"tag":"unterkunft","sx":1714,"sy":0},{"x":1607,"y":211,"w":3,"h":387,"sort":597,"tag":"unterkunft","sx":1720,"sy":0},{"x":1610,"y":212,"w":3,"h":385,"sort":596,"tag":"unterkunft","sx":1725,"sy":0},{"x":1613,"y":212,"w":3,"h":384,"sort":595,"tag":"unterkunft","sx":1730,"sy":0},{"x":1616,"y":213,"w":4,"h":382,"sort":594,"tag":"unterkunft","sx":1735,"sy":0},{"x":1620,"y":214,"w":3,"h":380,"sort":593,"tag":"unterkunft","sx":1741,"sy":0},{"x":1623,"y":215,"w":3,"h":378,"sort":592,"tag":"unterkunft","sx":1746,"sy":0},{"x":1626,"y":405,"w":1,"h":187,"sort":591,"tag":"unterkunft","sx":1751,"sy":0},{"x":1627,"y":529,"w":1,"h":61,"sort":589,"tag":"unterkunft","sx":1754,"sy":0},{"x":573,"y":343,"w":1,"h":99,"sort":441,"tag":"kiste1","sx":1757,"sy":0},{"x":574,"y":341,"w":2,"h":103,"sort":443,"tag":"kiste1","sx":1760,"sy":0},{"x":576,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1764,"sy":0},{"x":600,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1790,"sy":0},{"x":624,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1816,"sy":0},{"x":648,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1842,"sy":0},{"x":672,"y":340,"w":18,"h":105,"sort":444,"tag":"kiste1","sx":1868,"sy":0},{"x":690,"y":341,"w":2,"h":103,"sort":443,"tag":"kiste1","sx":1888,"sy":0},{"x":692,"y":343,"w":1,"h":99,"sort":441,"tag":"kiste1","sx":1892,"sy":0},{"x":466,"y":461,"w":1,"h":88,"sort":548,"tag":"fass","sx":1895,"sy":0},{"x":467,"y":459,"w":2,"h":92,"sort":550,"tag":"fass","sx":1898,"sy":0},{"x":469,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1902,"sy":0},{"x":493,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1928,"sy":0},{"x":517,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1954,"sy":0},{"x":541,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1980,"sy":0},{"x":565,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":2006,"sy":0},{"x":589,"y":458,"w":1,"h":94,"sort":551,"tag":"fass","sx":2032,"sy":0},{"x":590,"y":459,"w":2,"h":92,"sort":550,"tag":"fass","sx":2035,"sy":0},{"x":592,"y":461,"w":1,"h":88,"sort":548,"tag":"fass","sx":2039,"sy":0},{"x":1124,"y":372,"w":1,"h":88,"sort":459,"tag":"kiste2","sx":2042,"sy":0},{"x":1125,"y":370,"w":2,"h":92,"sort":461,"tag":"kiste2","sx":2045,"sy":0},{"x":1127,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":0,"sy":501},{"x":1151,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":26,"sy":501},{"x":1175,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":52,"sy":501},{"x":1199,"y":369,"w":5,"h":94,"sort":462,"tag":"kiste2","sx":78,"sy":501},{"x":1204,"y":370,"w":2,"h":92,"sort":461,"tag":"kiste2","sx":85,"sy":501},{"x":1206,"y":372,"w":1,"h":88,"sort":459,"tag":"kiste2","sx":89,"sy":501},{"x":952,"y":416,"w":1,"h":104,"sort":519,"tag":"feuer","sx":92,"sy":501},{"x":953,"y":414,"w":2,"h":108,"sort":521,"tag":"feuer","sx":95,"sy":501},{"x":955,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":99,"sy":501},{"x":979,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":125,"sy":501},{"x":1003,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":151,"sy":501},{"x":1027,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":177,"sy":501},{"x":1051,"y":413,"w":20,"h":110,"sort":522,"tag":"feuer","sx":203,"sy":501},{"x":1071,"y":414,"w":2,"h":108,"sort":521,"tag":"feuer","sx":225,"sy":501},{"x":1073,"y":416,"w":1,"h":104,"sort":519,"tag":"feuer","sx":229,"sy":501},{"x":1406,"y":508,"w":1,"h":111,"sort":618,"tag":"post","sx":232,"sy":501},{"x":1407,"y":506,"w":2,"h":115,"sort":620,"tag":"post","sx":235,"sy":501},{"x":1409,"y":505,"w":24,"h":117,"sort":621,"tag":"post","sx":239,"sy":501},{"x":1433,"y":505,"w":14,"h":117,"sort":621,"tag":"post","sx":265,"sy":501},{"x":1447,"y":506,"w":2,"h":115,"sort":620,"tag":"post","sx":281,"sy":501},{"x":1449,"y":508,"w":1,"h":111,"sort":618,"tag":"post","sx":285,"sy":501},{"x":695,"y":660,"w":65,"h":241,"sort":901,"tag":"aufrecht","sx":288,"sy":501},{"x":905,"y":660,"w":62,"h":241,"sort":901,"tag":"aufrecht","sx":355,"sy":501},{"x":643,"y":690,"w":62,"h":211,"sort":899,"tag":"aufrecht","sx":419,"sy":501},{"x":960,"y":695,"w":56,"h":206,"sort":899,"tag":"aufrecht","sx":483,"sy":501}]'),
-  zi = [],
-  Zi = {x:  144, y:  751, w:  1241, h:  170, frames:  24, cols:  2, loop:  2.4},
-  Li = {x:  0, y:  0, w:  2, h:  1, frames:  2, cols:  2, loop:  2.4},
-  hofLights = [[1012, 457, 248, "#ff9a3c", 1], [314, 451, 196, "#ffb35c", 1], [1249, 400, 157, "#ffc070", 0], [1358, 281, 118, "#ffcf80", 0], [1581, 451, 91, "#ffb060", 0]],
-  hofBlock = [[1012, 492, 55, 24], [1165, 449, 42, 17], [529, 533, 65, 20], [632, 431, 60, 16], [1428, 614, 21, 10]],
-  yi = { w: ui, h: Oi, plate: Hi, occluders: fi, sway: zi, water: Zi, waterRun: Li },
-  Ni = "__ASSET_95__",
-  bi = "__ASSET_96__",
-  vi = "__ASSET_97__",
-  Xi = "__ASSET_98__",
-  Ti = "__ASSET_99__",
-  Pi = "__ASSET_100__",
-  $i = "__ASSET_101__",
-  _i = [
-    {
-      x: -145,
-      y: 310,
-      w: 250,
-      h: 376,
-      sort: 668,
-      base: 683,
-      amp: 1.8,
-      k: "pine",
-      swayX: -145,
-      swayY: 310,
-      sx: 0,
-      sy: 0,
-    },
-  ],
-  AC = "__ASSET_102__",
-  gC = "__ASSET_103__",
-  BC = 46,
-  EC = [],
-  BA = yi,
-  dB = {
-    ground: Ni,
-    water: bi,
-    waterRun: vi,
-    occ: Xi,
-    occUnder: Ti,
-    front: Pi,
-    frontUnder: $i,
-    smoke: AC,
-    sway: gC,
-  },
-  kB = new Map();
-let QB = !1,
-  xB = 0;
-function oC() {
-  if (!(QB || typeof Image > "u")) {
-    QB = !0;
-    for (const [e, A] of Object.entries(dB)) {
-      const g = new Image();
-      (g.onload = g.onerror =
-        () => {
-          xB++;
-        }),
-        (g.src = A),
-        kB.set(e, g);
-    }
-  }
-}
-function iC() {
-  return oC(), xB >= Object.keys(dB).length;
-}
-const cA = (e) => kB.get(e);
-function kg(e) {
-  const A = Math.min(e.w / BA.w, e.h / BA.h);
-  return (e.hubZoomOverride ? Math.max(A, e.hubZoomOverride) : A) * DV("welt", "zoom");
-}
-function CC(e, A, g) {
-  const B = e.game,
-    E = e.w / g,
-    o = e.h / g,
-    i = B.hubPartner,
-    I = e.hubCamPlate
-      ? { x0: BA.plate.x, y0: BA.plate.y, x1: BA.plate.x + BA.plate.w, y1: BA.plate.y + BA.plate.h }
-      : YA,
-    C = i ? (B.player.x + i.x) / 2 : B.player.x,
-    Q = i ? (B.player.y + i.y) / 2 : B.player.y,
-    a = E >= I.x1 - I.x0 ? (I.x0 + I.x1) / 2 : V(C, I.x0 + E / 2, I.x1 - E / 2),
-    t = o >= I.y1 - I.y0 ? (I.y0 + I.y1) / 2 : V(Q, I.y0 + o / 2, I.y1 - o / 2),
-    h = e.hubZoomOverride ? Math.min(1, A * 7) : 1;
-  (e.camX += (a - e.camX) * h), (e.camY += (t - e.camY) * h);
-}
-const L = { t: 0, puffs: [], acc: [0, 0], motes: [] };
-function IC(e, A) {
-  const g = e.c,
-    B = kg(e),
-    E = iC();
-  e.hubArtLoaded = E;
-  if (!E) {
-    // Fix: statt der Debug-Blockout-Ansicht einen ruhigen Ladezustand zeigen
-    (e.hubFade = 0), (g.fillStyle = "#14110d"), g.fillRect(0, 0, e.w, e.h);
-    const t = (performance.now() / 1e3) % 1.2;
-    (g.font = "700 18px Figtree, sans-serif"), (g.textAlign = "center"), (g.fillStyle = "#e8d9b8");
-    g.fillText("Der Hof wird geladen" + ".".repeat(1 + Math.floor(t / 0.4)), e.w / 2, e.h / 2);
-    return;
-  }
-  CC(e, A, B),
-    (g.fillStyle = "#1d2a1c"),
-    g.fillRect(0, 0, e.w, e.h),
-    g.save(),
-    g.scale(B, B),
-    g.translate(e.w / B / 2 - e.camX, e.h / B / 2 - e.camY),
-    QC(e, A),
-    e.hubBlockout && eB(e, !0),
-    g.restore(),
-    MC(e);
-  if ((e.hubFade ?? 1) < 1)
-    (e.hubFade = Math.min(1, (e.hubFade || 0) + Math.min(0.05, A) * 3)),
-      (g.fillStyle = `rgba(20,17,13,${1 - e.hubFade})`),
-      g.fillRect(0, 0, e.w, e.h);
-}
-typeof window < "u" && setTimeout(oC, 0);
-function Mg(e, A, g, B, E = 26, o = "#fff6e0") {
-  (e.font = `800 ${E}px Figtree, sans-serif`),
-    (e.textAlign = "center"),
-    (e.lineWidth = 6),
-    (e.strokeStyle = "#16120e"),
-    e.strokeText(A, g, B),
-    (e.fillStyle = o),
-    e.fillText(A, g, B);
-}
-function eB(e, A) {
-  const g = e.c,
-    B = e.game;
-  A
-    ? ((g.fillStyle = "#00000055"), g.fillRect(YA.x0, YA.y0, YA.x1, YA.y1))
-    : ((g.fillStyle = "#3f4a35"), g.fillRect(YA.x0, YA.y0, YA.x1, YA.y1)),
-    g.beginPath(),
-    FB.forEach(([E, o], i) => (i ? g.lineTo(E, o) : g.moveTo(E, o))),
-    g.closePath(),
-    (g.fillStyle = A ? "#ffe9b22e" : "#b9ad93"),
-    g.fill(),
-    (g.strokeStyle = "#ffd36a"),
-    (g.lineWidth = 4),
-    g.setLineDash([14, 10]),
-    g.stroke(),
-    g.setLineDash([]);
-  for (const E of yA)
-    (g.fillStyle = E.id === B.hubNear ? "#e09a3a66" : "#e09a3a33"),
-      (g.strokeStyle = "#e09a3a"),
-      (g.lineWidth = 3),
-      g.beginPath(),
-      g.arc(E.x, E.y, E.r, 0, Math.PI * 2),
-      g.fill(),
-      g.stroke(),
-      E.walkIn &&
-        ((g.fillStyle = "#ff6a4a66"),
-        g.fillRect(E.walkIn.x0, E.walkIn.y0, E.walkIn.x1 - E.walkIn.x0, E.walkIn.y1 - E.walkIn.y0)),
-      Mg(
-        g,
-        E.id === "tor"
-          ? "BRÜCKE ↓ Einsatz"
-          : E.id === "werkstatt"
-            ? "WERKSTATT → Talente"
-            : "UNTERKUNFT → Helden",
-        E.x,
-        E.y - E.r - 8,
-        24,
-      );
-  if (
-    (Mg(g, "SPAWN", Rg.x, Rg.y + 30, 20, "#9fe3ff"), Mg(g, "Seilbahn (Kulisse)", 835, 250, 22, "#d8d8d8"), A)
-  )
-    for (const E of BA.occluders)
-      E.tag !== "boden" &&
-        ((g.strokeStyle = "#7fd0ff"),
-        (g.lineWidth = 2),
-        g.strokeRect(E.x, E.y, E.w, E.h),
-        g.beginPath(),
-        g.moveTo(E.x, E.sort),
-        g.lineTo(E.x + E.w, E.sort),
-        (g.strokeStyle = "#ff5fd0"),
-        g.stroke());
-  A ||
-    e.player(
-      B.player.x,
-      B.player.y,
-      B.character,
-      B.player.walk,
-      Math.hypot(B.player.vx, B.player.vy) > 1,
-      !1,
-      B.player.face,
-      B.player.moveBlend,
-    );
-}
-function QC(e, A) {
-  const g = e.c,
-    B = e.game,
-    E = B.player;
-  (L.t += Math.min(0.05, A)), (g.imageSmoothingEnabled = !0), (g.imageSmoothingQuality = "high");
-  const o = BA.plate;
-  g.drawImage(cA("ground"), o.x, o.y, o.w, o.h);
-  L.wt = (L.wt ?? L.t) + Math.min(0.05, A) * DV("welt", "wassertempo");
-  const ws = DV("welt", "wasser");
-  for (const [r, Y] of [
-    [BA.water, cA("water")],
-    [BA.waterRun, cA("waterRun")],
-  ]) {
-    const c = ((L.wt / r.loop) % 1) * r.frames,
-      R = Math.floor(c) % r.frames,
-      G = (R + 1) % r.frames,
-      n = c - Math.floor(c),
-      D = (k, l) => {
-        (g.globalAlpha = l),
-          g.drawImage(Y, (k % r.cols) * r.w, Math.floor(k / r.cols) * r.h, r.w, r.h, r.x, r.y, r.w, r.h);
-      };
-    ws >= 1 ? (D(R, 1), D(G, n), ws > 1 && (g.save(), (g.globalCompositeOperation = "lighter"), D(G, (ws - 1) * 0.6), g.restore())) : ws > 0 && (D(R, ws), D(G, n * ws));
-  }
-  g.globalAlpha = 1;
-  const i = !B.save.data.settings.reducedMotion;
-  i && sC(e);
-  for (const r of yA) r.mark && tC(g, r.mark.x, r.mark.y, r.id === B.hubNear, L.t);
-  const I = B.hubPartner,
-    C = [
-      {
-        y: E.y,
-        draw: () =>
-          e.player(E.x, E.y, B.character, E.walk, Math.hypot(E.vx, E.vy) > 1, !1, E.face, E.moveBlend),
-        x: E.x,
-        tag: I ? 0 : -1,
-      },
-      ...(I ? [{ y: I.y, draw: () => lC(e, I), x: I.x, tag: 1 }] : []),
-    ].sort((r, Y) => r.y - Y.y),
-    Q = cA("occ"),
-    a = cA("front"),
-    t = C.map((r) => {
-      const Y = r.y + wA,
-        c = (xA * DV("welt", "cutout")),
-        R = Y - BC,
-        G = r.x - c - 2,
-        n = r.x + c + 2,
-        D = Math.min(Y - 150, R - c - 2),
-        k = Math.max(Y + 14, R + c + 2),
-        l = [],
-        w = [];
-      let q = 0;
-      if (!e.hubNoOcc) {
-        for (const S of EC)
-          S.sort <= Y + 2 ||
-            S.x > n ||
-            S.x + S.w < G ||
-            S.y > k ||
-            S.y + S.h < D ||
-            (w.push(S),
-            Lg(r.x, Y, 84, 24, S.x, S.y, S.w, S.h) &&
-              (q += qg(a, S.sx, S.sy, S.w, S.h, S.x, S.y, S.w, S.h, r.x, Y, 84, 24)));
-        for (const S of BA.occluders) {
-          if (S.sort <= Y + 2) continue;
-          const VA = Math.max(S.x, G),
-            oA = Math.min(S.x + S.w, n),
-            bA = Math.max(S.y, D),
-            ug = Math.min(S.y + S.h, k);
-          oA <= VA ||
-            ug <= bA ||
-            (l.push([S.sx + (VA - S.x), S.sy + (bA - S.y), oA - VA, ug - bA, VA, bA]),
-            Lg(r.x, Y, 84, 24, S.x, S.y, S.w, S.h) &&
-              (q += qg(Q, S.sx, S.sy, S.w, S.h, S.x, S.y, S.w, S.h, r.x, Y, 84, 24)));
-        }
-      }
-      const m = !e.hubNoCut && wB(q, 84, 24) ? { x: r.x, y: R, r: c } : null;
-      return { h: r, pieces: l, sways: w, hole: m, box: [G, D, n - G, k - D] };
-    }),
-    h = cA("occUnder"),
-    s = cA("frontUnder");
-  if (!e.hubNoUnder && h?.complete && s?.complete)
-    for (const r of t)
-      r.hole &&
-        GB(g, [r.hole], (Y) => {
-          for (const c of r.sways) Y.drawImage(s, c.sx, c.sy, c.w, c.h, c.x, c.y, c.w, c.h);
-          for (const [c, R, G, n, D, k] of r.pieces) Y.drawImage(h, c, R, G, n, D, k, G, n);
-        });
-  const U = [];
-  e.hubCut = 0;
-  for (const r of t) {
-    if ((r.h.draw(), r.hole && U.push(r.hole), !r.pieces.length && !r.sways.length)) continue;
-    const [Y, c, R, G] = r.box,
-      n = (D) => {
-        if (r.sways.length) {
-          D.save(), D.beginPath(), D.rect(Y, c, R, G), D.clip();
-          for (const k of r.sways) eC(D, a, k, i ? JB({ ...k, x: k.swayX }) : 0);
-          D.restore();
-        }
-        for (const [k, l, w, q, m, S] of r.pieces) D.drawImage(Q, k, l, w, q, m, S, w, q);
-      };
-    RB(g, r.box[0], r.box[1], r.box[2], r.box[3], U, n) && e.hubCut++;
-  }
-  if (I) {
-    for (const r of C) hC(g, r.tag === 1 ? "P2" : "P1", r.x, r.y - 66, r.tag === 1 ? "#b6cff4" : "#edce91");
-    I.spawn > 0 && UC(g, I);
-  }
-  const M = cA("smoke");
-  $B.forEach((r, Y) => {
-    for (L.acc[Y] += Math.min(0.05, A) * 1.6; L.acc[Y] >= 1; )
-      (L.acc[Y] -= 1),
-        L.puffs.push({
-          x: r.x + (Math.random() - 0.5) * 8,
-          y: r.y,
-          vx: 6 + Math.random() * 8,
-          vy: -20 - Math.random() * 10,
-          age: 0,
-          life: 4 + Math.random() * 2,
-          size: 22 + Math.random() * 10,
-          a: Math.random() * 6.28,
-        });
-  });
-  for (const r of L.puffs)
-    (r.age += Math.min(0.05, A)),
-      (r.x += r.vx * Math.min(0.05, A)),
-      (r.y += r.vy * Math.min(0.05, A)),
-      (r.a += 0.2 * Math.min(0.05, A));
-  L.puffs = L.puffs.filter((r) => r.age < r.life && r.y > -40).slice(-40);
-  for (const r of L.puffs) {
-    const Y = r.age / r.life,
-      c = r.size * (0.6 + Y * 1.8);
-    g.save(),
-      (g.globalAlpha = Math.sin(Math.PI * Math.min(1, Y * 1.1)) * 0.22),
-      g.translate(r.x, r.y),
-      g.rotate(r.a),
-      g.drawImage(M, -c / 2, -c / 2, c, c),
-      g.restore();
-  }
-  g.save(), (g.globalCompositeOperation = "lighter");
-  for (const [r, Y, c, R, G] of hofLights) {
-    const fk = DV("licht", "fackeln"),
-      lm = DV("licht", "lampen"),
-      n = G ? 0.82 + (Math.sin(L.t * 11.3 + r) * 0.08 + Math.sin(L.t * 23.7 + Y) * 0.06 + Math.sin(L.t * 3.1) * 0.04) * fk : 0.96 + Math.sin(L.t * 1.7 + r) * 0.04 * fk;
-    if (lm <= 0) continue;
-    (g.globalAlpha = Math.min(1, (G ? 0.5 : 0.36) * n * lm)), g.drawImage(dA(R), r - c * n, Y - c * 0.75 * n, 2 * c * n, 1.5 * c * n);
-    G && ((g.globalAlpha = Math.min(1, 0.35 * n * lm)), g.drawImage(dA("#ffe0a0"), r - c * 0.3, Y - c * 0.3, c * 0.6, c * 0.6));
-  }
-  g.restore();
-  i && B.save.data.settings.particles > 0 && YC(e, Math.min(0.05, A));
-}
-function JB(e) {
-  const A = L.t,
-    g = 0.65 + 0.35 * Math.sin(A * 0.37 - e.x * 0.002) + 0.2 * Math.sin(A * 0.91 + e.base * 0.01);
-  return e.amp * DV("welt", "wiegen") * g * Math.sin(A * (e.k === "pine" ? 1.25 : 2.1) - e.x * 0.006 + e.base * 0.003);
-}
-function eC(e, A, g, B) {
-  const E = g.base - g.swayY || 1;
-  e.save(),
-    e.setTransform(
-      e
-        .getTransform()
-        .translate(g.x, g.base)
-        .multiply(new DOMMatrix([1, 0, -B / E, 1, 0, 0])),
-    ),
-    e.drawImage(A, g.sx, g.sy, g.w, g.h, 0, g.y - g.base, g.w, g.h),
-    e.restore();
-}
-function aC(e, A, g, B) {
-  const E = g.base - g.y || 1;
-  e.save(),
-    e.setTransform(
-      e
-        .getTransform()
-        .translate(g.x, g.base)
-        .multiply(new DOMMatrix([1, 0, -B / E, 1, 0, 0])),
-    ),
-    e.drawImage(A, g.sx, g.sy, g.w, g.h, 0, g.y - g.base, g.w, g.h),
-    e.restore();
-}
-function sC(e) {
-  const A = e.c,
-    g = cA("sway"),
-    B = kg(e),
-    E = e.w / B / 2 + 40,
-    o = e.h / B / 2 + 40;
-  for (const i of BA.sway)
-    i.x > e.camX + E ||
-      i.x + i.w < e.camX - E ||
-      i.y > e.camY + o ||
-      i.y + i.h < e.camY - o ||
-      aC(A, g, i, JB(i));
-}
-function tC(e, A, g, B, E) {
-  const o = B ? 1 + 0.035 * Math.sin(E * 4.2) : 1,
-    i = 50 * o,
-    I = 19 * o;
-  e.save(),
-    (e.globalAlpha = 0.28),
-    (e.fillStyle = "#4a3320"),
-    e.beginPath(),
-    e.ellipse(A + 2, g + 3, i + 6, I + 4, 0, 0, Math.PI * 2),
-    e.fill(),
-    (e.globalAlpha = B ? 0.98 : 0.86);
-  const C = e.createLinearGradient(A - i, g - I, A + i, g + I);
-  C.addColorStop(0, B ? "#fff6dc" : "#f7ead0"),
-    C.addColorStop(0.55, B ? "#f4d79a" : "#e6d2a8"),
-    C.addColorStop(1, B ? "#d9a85a" : "#c7ad83"),
-    (e.fillStyle = C),
-    e.beginPath(),
-    e.ellipse(A, g, i, I, 0, 0, Math.PI * 2),
-    e.ellipse(A, g, i - 9, I - 5, 0, 0, Math.PI * 2, !0),
-    e.fill("evenodd"),
-    (e.globalAlpha = B ? 0.95 : 0.8),
-    (e.strokeStyle = "#3b2a1b"),
-    (e.lineWidth = 2.4),
-    e.beginPath(),
-    e.ellipse(A, g, i, I, 0, 0, Math.PI * 2),
-    e.stroke(),
-    (e.lineWidth = 1.6),
-    e.beginPath(),
-    e.ellipse(A, g, i - 9, I - 5, 0, 0, Math.PI * 2),
-    e.stroke();
-  const Q = 10,
-    a = B ? E * 0.6 : 0;
-  e.fillStyle = "#6b4a2b";
-  for (let t = 0; t < Q; t++) {
-    const h = a + (t / Q) * Math.PI * 2;
-    e.beginPath(),
-      e.ellipse(A + Math.cos(h) * (i - 4.5), g + Math.sin(h) * (I - 2.5), 2.2, 1.3, 0, 0, Math.PI * 2),
-      e.fill();
-  }
-  B &&
-    ((e.globalAlpha = 0.22 + 0.08 * Math.sin(E * 4.2)),
-    (e.fillStyle = "#fff1c4"),
-    e.beginPath(),
-    e.ellipse(A, g, i - 10, I - 6, 0, 0, Math.PI * 2),
-    e.fill()),
-    e.restore();
-}
-function hC(e, A, g, B, E) {
-  e.save(),
-    (e.font = "800 13px Figtree, sans-serif"),
-    (e.textAlign = "center"),
-    (e.lineWidth = 4),
-    (e.strokeStyle = "#1f1710"),
-    e.strokeText(A, g, B),
-    (e.fillStyle = E),
-    e.fillText(A, g, B),
-    e.restore();
-}
-function lC(e, A) {
-  const g = e.c,
-    B = 1 - A.spawn / 0.9;
-  if (A.spawn <= 0) {
-    e.player(A.x, A.y, A.hero, A.walk, Math.hypot(A.vx, A.vy) > 1, !1, A.face, A.moveBlend);
-    return;
-  }
-  const E = V(B / 0.55, 0, 1),
-    o = V((B - 0.55) / 0.45, 0, 1),
-    i = -150 * (1 - E) ** 2,
-    I = o > 0 ? 1 - 0.18 * Math.sin(o * Math.PI) : 1,
-    C = A.y + wA;
-  g.save(),
-    (g.globalAlpha = 0.25 * E),
-    (g.fillStyle = "#2a1d12"),
-    g.beginPath(),
-    g.ellipse(A.x, C + 2, 20 * (0.5 + E * 0.5), 7 * (0.5 + E * 0.5), 0, 0, Math.PI * 2),
-    g.fill(),
-    (g.globalAlpha = Math.min(1, E * 1.6)),
-    g.translate(A.x, C),
-    g.scale(1 / I, I),
-    g.translate(-A.x, -C),
-    e.player(A.x, A.y + i, A.hero, 0, !1, !1, A.face, 0),
-    g.restore();
-}
 // t132: Geschosse der neuen Schusswaffen (Nagel, Schrot, glühende Niete, Gatling-Leuchtspur)
 function styShot(i, Q, l, sh) {
   const a = Math.atan2(l.vy, l.vx),
@@ -11227,32 +10281,6 @@ function killPop(G, A) {
     (G.killStopAt = G.time), big && G.hitStop(0.07), (G.shake = Math.max(G.shake, big ? 5 : 1.6));
   }
 }
-function UC(e, A) {
-  const g = 1 - A.spawn / 0.9,
-    B = V((g - 0.55) / 0.45, 0, 1);
-  if (B <= 0) return;
-  const E = A.y + wA;
-  e.save(),
-    (e.globalAlpha = 0.6 * (1 - B)),
-    (e.strokeStyle = "#fff4d8"),
-    (e.lineWidth = 3),
-    e.beginPath(),
-    e.ellipse(A.x, E, 20 + 46 * B, 7 + 16 * B, 0, 0, Math.PI * 2),
-    e.stroke(),
-    (e.fillStyle = "#e9dcc0");
-  for (let o = 0; o < 7; o++) {
-    const i = (o / 7) * Math.PI * 2 + 0.3,
-      I = 14 + 40 * B;
-    (e.globalAlpha = 0.45 * (1 - B)),
-      e.beginPath(),
-      e.arc(A.x + Math.cos(i) * I, E + Math.sin(i) * I * 0.35 - 4 * B, 5 + 4 * B, 0, Math.PI * 2),
-      e.fill();
-  }
-  e.restore();
-}
-// t105u: gemeinsame Bühne in Konzept-Koordinaten (1280 × 720, hoch: 390 breit) für Menü / HUD / Levelaufstieg.
-// t122u: UI-Größe. "auto" = passend zum Fenster; Zahl = Wunschgröße (0.8–1.5, groß = Sofa/TV). Bühnen (Menü, Werkstatt, Talentbaum, Levelaufstieg)
-// werden nie größer als das Fenster (kein Abschneiden), nur kleiner; das HUD folgt der Wahl innerhalb sicherer Grenzen.
 function uiScaleSetting() {
   try {
     const s = globalThis.nachtschrott?.game?.save?.data?.settings?.uiScale;
@@ -11338,148 +10366,6 @@ function nsStage() {
   const q = portrait ? Math.max(0, Math.min(120, 766 - H)) : 0;
   return { k, dk, W, H, q, ox: portrait ? 0 : (W - 1280) / 2, oy: portrait ? 0 : (H - 720) / 2, portrait, flat: !portrait && vh < 560, vw, vh };
 }
-// t101u: Hof-Partikel = feiner Staub im Sonnenlicht (weich, leicht hell, schwebt und driftet langsam, glimmt sanft auf).
-// Größe und Tempo in Bildschirm-Pixeln, damit der Staub bei jeder Zoomstufe gleich groß wirkt.
-const hofGlowC = new Map(),
-  HOF_FX = {
-    sonnenstaub: { stops: ["#fffae8", "#ffeec8", "#ffe2aa"], core: "#fffaf0", vy: 0, glow: 1 },
-    glut: { stops: ["#ffd08a", "#ff9a3c", "#e8622a"], core: "#fff0c8", vy: -16, glow: 1.1 },
-    asche: { stops: ["#eee8de", "#cfc8bd", "#a49c90"], core: "#ddd6cc", vy: 9, glow: 0.35 },
-  };
-function hofGlowSprite(typ = "sonnenstaub", w = 0.5) {
-  if (typeof document > "u") return null;
-  const key = typ + w;
-  if (hofGlowC.has(key)) return hofGlowC.get(key);
-  const m = HOF_FX[typ] || HOF_FX.sonnenstaub,
-    c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d"),
-    r = x.createRadialGradient(32, 32, 0, 32, 32, 32),
-    rgb = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(",")},${a})`,
-    [a, b, d] = m.stops.map((h) => devTint(h, w));
-  r.addColorStop(0, rgb(a, 1)), r.addColorStop(0.18, rgb(b, 0.85)), r.addColorStop(0.45, rgb(d, 0.25)), r.addColorStop(1, rgb(d, 0));
-  return (x.fillStyle = r), x.fillRect(0, 0, 64, 64), hofGlowC.size > 40 && hofGlowC.clear(), hofGlowC.set(key, c), c;
-}
-function YC(e, A) {
-  const H = DEV.v.hofFx,
-    typ = H.typ,
-    m = HOF_FX[typ] || HOF_FX.sonnenstaub,
-    g = e.c,
-    B = e.game,
-    E = kg(e),
-    sp = 1 / E,
-    o = e.w / E / 2,
-    i = e.h / E / 2,
-    I = typ === "aus" ? 0 : Math.round((B.mobile ? 55 : 85) * Math.min(1, B.save.data.settings.particles) * H.menge),
-    C = e.camX - o,
-    Q = e.camX + o,
-    a = e.camY - i,
-    t = e.camY + i,
-    glow = hofGlowSprite(typ, H.waerme),
-    tp = H.tempo,
-    dr = H.drift,
-    op = H.deckkraft,
-    core = devTint(m.core, H.waerme);
-  if (!glow) return;
-  for (; L.motes.length < I; )
-    L.motes.push({
-      x: C + Math.random() * (Q - C),
-      y: a + Math.random() * (t - a),
-      vx: 3 + Math.random() * 7,
-      vy: -1.5 - Math.random() * 3,
-      ph: Math.random() * 6.28,
-      tw: 0.25 + Math.random() * 0.5,
-      size: 2 + Math.random() * 2,
-      far: Math.random() < 0.3,
-    });
-  L.motes.length > I && (L.motes.length = I);
-  const gust = 1 + 0.35 * Math.sin(L.t * 0.21),
-    dt = A * tp;
-  g.save();
-  for (const s of L.motes) {
-    (s.ph += dt),
-      (s.x += (s.vx * gust * (typ === "asche" ? 0.5 : 1) + (Math.sin(s.ph * 0.7) * 5 + Math.sin(s.ph * 1.9) * 2) * dr) * sp * dt),
-      (s.y += (s.vy + m.vy * (s.far ? 0.7 : 1) + Math.cos(s.ph * 0.55) * 4 * dr) * sp * dt),
-      s.x > Q + 20 * sp && (s.x = C - 16 * sp),
-      s.x < C - 22 * sp && (s.x = Q + 14 * sp),
-      s.y < a - 20 * sp && (s.y = t + 14 * sp),
-      s.y > t + 22 * sp && (s.y = a - 14 * sp);
-    // sanftes Aufglimmen, wenn das Korn durchs Sonnenlicht dreht
-    const lit = Math.max(0, Math.sin(s.ph * s.tw)) ** 6,
-      R = s.size * sp * 1.3 * (s.far ? 0.75 : 1) * H.groesse,
-      k = R * (3.2 + lit * 2.4);
-    // ganz weicher dunkler Hof, damit das helle Korn auch auf hellem Pflaster lesbar bleibt
-    (g.globalCompositeOperation = "source-over"), (g.globalAlpha = Math.min(1, (s.far ? 0.07 : 0.12) * op)), (g.fillStyle = "#3a2a18"), g.beginPath(), g.arc(s.x, s.y + R * 0.3, R * 1.9, 0, Math.PI * 2), g.fill();
-    (g.globalCompositeOperation = "lighter"), (g.globalAlpha = Math.min(1, ((s.far ? 0.36 : 0.55) + lit * 0.45) * op * m.glow)), g.drawImage(glow, s.x - k, s.y - k, k * 2, k * 2);
-    (g.globalCompositeOperation = "source-over"), (g.globalAlpha = Math.min(1, ((s.far ? 0.55 : 0.82) + lit * 0.18) * op)), (g.fillStyle = core), g.beginPath(), g.arc(s.x, s.y, R * 0.55, 0, Math.PI * 2), g.fill();
-  }
-  g.restore();
-  typeof window < "u" && (window.__hofMotes = { n: L.motes.length, typ });
-}
-function MC(e) {
-  const A = e.game;
-  if (A.hubReturn <= 0 || !A.hubWelcome) return;
-  const g = e.c,
-    B = A.hubReturn,
-    E = Math.min(1, B / 0.8) * Math.min(1, (3.2 - B) / 0.4 + 0.2),
-    o = e.scale || 1,
-    i = innerWidth;
-  let I = A.hubWelcome;
-  let C = V(i * 0.045, 40, 68);
-  g.save(), (g.globalAlpha = V(E, 0, 1));
-  const Q = (l) => `900 ${l / o}px "Barlow Condensed", Sora, sans-serif`;
-  I = I.toUpperCase();
-  g.font = Q(C);
-  const a = (i - 56) / o,
-    t = C * 0.62,
-    h = C * 0.34;
-  let s = g.measureText(I).width;
-  s + (t * 2) / o > a && ((C *= a / (s + (t * 2) / o)), (g.font = Q(C)), (s = g.measureText(I).width));
-  const U = (C + h * 2) / o,
-    M = s + (t * 2) / o,
-    r = e.w / 2,
-    Y = [...document.querySelectorAll(".hub-hud .hub-place, .hub-hud .hub-join, .hub-hud .hub-actions")]
-      .map((l) => l.getBoundingClientRect())
-      .filter((l) => l.height && l.bottom < innerHeight * 0.5),
-    c = i / 2 - (M * o) / 2 - 12,
-    R = i / 2 + (M * o) / 2 + 12,
-    k =
-      ((Y.every((l) => l.right < c || l.left > R) ? 16 - 18 : Math.max(16, ...Y.map((l) => l.bottom))) + 18) /
-      o;
-  {
-    // Industrial Noir: abgeschrägte Stahlplatte mit Orange-Kante
-    const x0 = r - M / 2, cut = 10 / o;
-    (g.fillStyle = "rgba(16, 18, 21, 0.86)"),
-      (g.strokeStyle = "rgba(255, 255, 255, 0.12)"),
-      (g.lineWidth = 1 / o),
-      g.beginPath(),
-      g.moveTo(x0 + cut, k),
-      g.lineTo(x0 + M, k),
-      g.lineTo(x0 + M, k + U - cut),
-      g.lineTo(x0 + M - cut, k + U),
-      g.lineTo(x0, k + U),
-      g.lineTo(x0, k + cut),
-      g.closePath(),
-      g.fill(),
-      g.stroke(),
-      (g.fillStyle = "#ff7a1a"),
-      g.fillRect(x0 + M * 0.3, k + U - 3 / o, M * 0.4, 3 / o);
-  }
-    (g.textAlign = "center"),
-    (g.textBaseline = "middle"),
-    (g.lineJoin = "round"),
-    (g.shadowColor = "rgba(0, 0, 0, 0.55)"),
-    (g.shadowBlur = 4 / o),
-    (g.shadowOffsetY = 2 / o),
-    (g.lineWidth = 6 / o),
-    (g.strokeStyle = "#0b0c0e"),
-    g.strokeText(I, r, k + U / 2 + (C * 0.04) / o),
-    (g.shadowColor = "transparent"),
-    (g.fillStyle = "#ffffff"),
-    g.fillText(I, r, k + U / 2 + (C * 0.04) / o),
-    g.restore(),
-    (e.hubBeatBox = { x: r - M / 2, y: k, w: M, h: U, px: C });
-}
 const cC = 14,
   aB = 0,
   sB = [
@@ -11524,24 +10410,14 @@ class FC {
   get viewport() {
     return { x: 0, y: 0, width: innerWidth, height: innerHeight };
   }
-  coopFit = 1;
-  hubNoOcc = !1;
-  hubNoCut = !1;
-  hubNoUnder = !1;
   noCut = !1;
   noCoverSprites = !1;
-  hubCut = 0;
   arenaCut = 0;
-  hubBeatBox;
   camX = 0;
   camY = 0;
   mode = "menu";
   uiTheme = "a";
   menuHome = !0;
-  hubBlockout = !1;
-  hubArtLoaded = !1;
-  hubZoomOverride = 0;
-  hubCamPlate = !1;
   selected = 0;
   fps = 60;
   frameMs = 0;
@@ -11622,16 +10498,10 @@ class FC {
     if (this.mode === "menu") return devicePixelRatio || 1;
     const A = this.game.save.data.settings.quality;
     return A === "low"
-      ? this.game.coop
-        ? 0.62
-        : 0.75
+      ? 0.75
       : A === "high"
         ? Math.min(2, devicePixelRatio || 1)
-        : this.game.coop && this.game.enemies.count > 180
-          ? this.game.enemies.count > 320
-            ? 0.52
-            : 0.6
-          : this.game.enemies.count > 520
+        : this.game.enemies.count > 520
             ? 0.54
             : this.game.enemies.count > 320
               ? 0.6
@@ -11644,13 +10514,12 @@ class FC {
   get baseZoom() {
     const A = this.game.save.data.settings.cameraZoom;
     return (
-      (Number.isFinite(A) ? V(A, 0.6, 1.2) : 0.75) *
-      (this.game.coop && this.game.phase !== "hub" ? this.coopFit : 1)
+      (Number.isFinite(A) ? V(A, 0.6, 1.2) : 0.75)
     );
   }
   get paintedPlate() {
     const A = this.game;
-    return this.mode !== "menu" && A.phase !== "hub" && !A.climbState.active ? cB(A.map) : void 0;
+    return this.mode !== "menu" && !A.climbState.active ? cB(A.map) : void 0;
   }
   get cameraZoom() {
     const A = this.baseZoom,
@@ -12397,7 +11266,7 @@ class FC {
       A.stroke(),
       A.restore();
     const h = Math.min(
-        ...(g.coop ? g.coop.actors.map((Y) => Math.abs(Y.player.y - i)) : [Math.abs(g.player.y - i)]),
+        Math.abs(g.player.y - i),
       ),
       s = Math.max(0, 1 - h / 260),
       U = 0.5 + 0.5 * Math.sin(g.time * (4 + s * 10)),
@@ -12544,7 +11413,7 @@ class FC {
     const g = this.c,
       B = new X(g),
       E = this.game,
-      o = (i) => g.setLineDash(E.coop && E.enemies.count > 120 ? [] : i);
+      o = (i) => g.setLineDash(i);
     g.save();
     for (const i of E.zones) {
       if (A && !i.enemy) continue;
@@ -12790,11 +11659,9 @@ class FC {
       E = this.viewWidth / 2 + 140,
       o = this.viewHeight / 2 + 140;
     if (!B.count) return;
-    const i = !!A.coop,
-      I = (C) =>
+    const I = (C) =>
         Math.abs(C.x - this.camX) < E &&
-        Math.abs(C.y - this.camY) < o &&
-        !(i && (C.kind === u.Ember || C.kind === u.Twinkle || C.kind === u.Chip || C.kind === u.Casing));
+        Math.abs(C.y - this.camY) < o;
     for (const C of B.items) {
       if (!C.active || !I(C)) continue;
       const Q = C.life / C.max;
@@ -13014,7 +11881,7 @@ class FC {
   prepareCircles() {
     const A = this.game;
     if (
-      ((this.cutHoles = (A.coop ? A.coop.snapshot().map((g) => g.player) : [A.player])
+      ((this.cutHoles = [A.player]
         .filter((g) => g.hp > 0)
         .map((g) => ({ x: g.x, y: g.y - cC, foot: g.y }))),
       (this.arenaCut = 0),
@@ -13080,7 +11947,7 @@ class FC {
       const M = Q.getContext("2d");
       M.drawImage(a, 0, 0),
         (M.globalCompositeOperation = "source-in"),
-        (M.fillStyle = g.coop ? (A ? "#b6cff4" : "#f1d79a") : "#f1dcae"),
+        (M.fillStyle = "#f1dcae"),
         M.fillRect(0, 0, Q.width, Q.height),
         this.silhouetteCache.set(C, Q);
     }
@@ -13295,27 +12162,13 @@ class FC {
       B = this.c,
       E = new X(B),
       o = g.player;
-    if (o.hp <= 0 && g.coop) {
-      B.save(),
-        B.translate(o.x, o.y),
-        B.rotate(-Math.PI / 2),
-        (B.globalAlpha = 0.55),
-        this.player(0, 0, g.character, g.time, !1, !1, o.face),
-        B.restore(),
-        E.ellipse(o.x, o.y + 24, 27, 14, "#ff345511", "#ff7285", 1.5),
-        (B.font = "bold 14px Figtree"),
-        (B.textAlign = "center"),
-        (B.fillStyle = "#ffe4c0"),
-        B.fillText(`BELEBEN · ${Math.max(0, 3 - g.coop.revive[A]).toFixed(1)} s`, o.x, o.y - 42);
-      return;
-    }
     E.ellipse(
       o.x,
       o.y + 24,
       27.2,
       14.45,
       "#d5e5ff06",
-      g.coop ? (A ? "#a9c6ee88" : "#eac57b88") : "#d5e5ff44",
+      "#d5e5ff44",
       1.2,
     );
     const i = VB(
@@ -13339,12 +12192,7 @@ class FC {
         this.player(I, C, g.character, o.walk, Math.hypot(o.vx, o.vy) > 0, o.flash > 0, o.face, o.moveBlend),
       B.restore(),
       (B.globalAlpha = 1),
-      g.character === 1 && (g.dashTime > 0 || g.dashLand > 0) && this.bodyCloud(I, C, g),
-      g.coop &&
-        ((B.font = "bold 13px Figtree"),
-        (B.textAlign = "center"),
-        (B.fillStyle = A ? "#b6cff4" : "#edce91"),
-        B.fillText(`P${A + 1}`, o.x, o.y - 69));
+      g.character === 1 && (g.dashTime > 0 || g.dashLand > 0) && this.bodyCloud(I, C, g);
   }
   render(A) {
     const g = this.viewport;
@@ -13382,36 +12230,15 @@ class FC {
         return;
       }
     }
-    if (I.phase === "hub") {
-      IC(this, A), (this.frameMs = performance.now() - o);
-      return;
-    }
     let a = I.player.x,
       t = I.player.y;
-    if (I.coop) {
-      const l = I.coop
-          .snapshot()
-          .map((oA) => oA.player)
-          .filter((oA) => oA.hp > 0),
-        w = l.length ? l : I.coop.actors.map((oA) => oA.player),
-        q = w.map((oA) => oA.x),
-        m = w.map((oA) => oA.y);
-      (a = (Math.min(...q) + Math.max(...q)) / 2), (t = (Math.min(...m) + Math.max(...m)) / 2);
-      const S = this.baseZoom / this.coopFit,
-        VA = Math.min(
-          1,
-          this.w / S / (Math.max(...q) - Math.min(...q) + 380),
-          this.h / S / (Math.max(...m) - Math.min(...m) + 330),
-        );
-      this.coopFit += (V(VA, 0.5, 1) - this.coopFit) * Math.min(1, A * 4);
-    } else this.coopFit = 1;
     {
       // Saft: Kamera-Vorlauf in Laufrichtung (nur Einzelspieler), weich mit k = 4, frameraten-exakt
-      const L = I.coop || C.hp <= 0 ? 0 : (DV("saft", "vorlauf") ?? 55),
+      const L = C.hp <= 0 ? 0 : (DV("saft", "vorlauf") ?? 55),
         k = 1 - Math.exp(-A * 4);
       (this.leadX = (this.leadX || 0) + (I.input.x * L - (this.leadX || 0)) * k),
         (this.leadY = (this.leadY || 0) + (I.input.y * L - (this.leadY || 0)) * k),
-        I.coop || ((a += this.leadX), (t += this.leadY));
+        (a += this.leadX), (t += this.leadY);
     }
     const h = this.paintedPlate,
       s = h ? -h.x : I.climbState?.active ? (I.climbState.def.view ?? 1e3) : 1e3,
@@ -13571,19 +12398,7 @@ class FC {
     }
     i.globalAlpha = 1;
     const G = [
-      ...(I.coop
-        ? I.coop
-            .snapshot()
-            .flatMap((l, w) => [
-              { y: l.player.y, draw: () => I.withActor(w, () => this.drawActor(w)) },
-              ...l.weapons
-                .filter((q) => q.id !== "turret" && q.id !== "summon")
-                .map((q) => ({
-                  y: I.withActor(w, () => I.weaponPosition(q, I.weapons.indexOf(q)).y) + 16,
-                  draw: () => I.withActor(w, () => this.heldWeapon(q, l.weapons.indexOf(q))),
-                })),
-            ])
-        : [
+      ...([
             { y: I.player.y, draw: () => this.drawActor(0) },
             ...I.weapons
               .filter((l) => l.id !== "turret" && l.id !== "summon")
@@ -13610,9 +12425,7 @@ class FC {
       }
     })(1 / 0),
       I.ults.length && this.ultimates(),
-      I.coop
-        ? I.coop.snapshot().forEach((l, w) => I.withActor(w, () => this.occludedSilhouette(w)))
-        : this.occludedSilhouette(0),
+      this.occludedSilhouette(0),
       I.allCompanions.forEach((l, w) => this.companion(l.x, l.y, l.angle, w)),
       I.blades.each((l) => {
         if (l.owner) {
@@ -13923,7 +12736,7 @@ class FC {
         gr = A.createRadialGradient(gx, gy, 0, gx, gy, 120 * k);
       gr.addColorStop(0, "rgba(255,170,90,0.22)"), gr.addColorStop(1, "rgba(255,150,70,0)");
       A.save(), A.translate(gx, gy), A.scale(1, 0.22), A.translate(-gx, -gy), (A.fillStyle = gr), A.fillRect(gx - 130 * k, gy - 130 * k, 260 * k, 260 * k), A.restore();
-      const ch = B.coop ? (B.coop.snapshot()[B.actorIndex ?? 0]?.character ?? B.character) : B.character,
+      const ch = B.character,
         [hx, hy] = map(this.wsHX ?? 940, this.wsHY ?? 527),
         hs = (this.wsHS ?? 2.1) * k;
       A.save(), A.translate(hx, hy), A.scale(hs, hs), this.player(0, 0, ch, B.time * 0.75 + performance.now() / 1e3, !1, !1, 1), A.restore();
@@ -14285,7 +13098,6 @@ const tB = 8,
     economy: "economy",
     home: "back",
     help: "credits",
-    coopSetup: "coop",
   },
   RC = (e) => hB[GC[e] ?? e] ?? hB.ability;
 function x(e, A = "currentColor") {
@@ -14306,7 +13118,6 @@ class wC {
         (this.screen = E === "menu" ? "home" : E), this.render();
       }),
       (g.onToast = (E) => this.toast(E)),
-      (g.onHubStation = (E) => this.openStation(E)),
       A.addEventListener("pointerdown", (E) => {
         const o = E.target.closest("[data-action]"),
           i = o?.dataset.action;
@@ -14339,16 +13150,11 @@ class wC {
   root;
   g;
   r;
-  partnerRenderer;
-  crewHeroes = [0, 1];
-  crewWeapons = ["saw", "summon"];
   arenaThumbs = new Map();
   screen = "home";
   importCandidate;
   importError = "";
   returnScreen = "home";
-  hubMenuOpen = !1;
-  hubFrom = "tor";
   charMode = "full";
   tab = "weapons";
   selectedTalent = "root";
@@ -14375,19 +13181,15 @@ class wC {
       [
         "home",
         "characters",
-        "coopSetup",
         "talents",
         "collection",
         "challenges",
         "stats",
-        "quit",
         "credits",
       ].includes(this.screen) ||
       (this.screen === "settings" && this.returnScreen === "home")
         ? "menu"
         : "game"),
-      this.screen !== "hub" && (this.hubMenuOpen = !1),
-      (A.hubPaused = this.screen !== "hub" || this.hubMenuOpen),
       // t116u: ein einziges Design (Noir-Kreide) – alte Oberflächen B/C sind nicht mehr wählbar, gespeicherte Wahl wird ignoriert.
       Wi("a"),
       (this.r.uiTheme = "a"),
@@ -14399,12 +13201,6 @@ class wC {
     switch (this.screen) {
       case "home":
         g = this.home();
-        break;
-      case "hub":
-        g = this.hubHud();
-        break;
-      case "coopSetup":
-        g = this.coopSetup();
         break;
       case "characters":
         g = this.characters();
@@ -14460,11 +13256,6 @@ class wC {
       tst = this.root.querySelector(":scope > .toast");
     ["combat", "shop"].includes(this.screen) && (g += this.acquisition()),
       (document.body.dataset.motion = A.save.data.settings.reducedMotion ? "reduced" : "full"),
-      A.coop &&
-        ["level", "shop", "mutation", "risk"].includes(this.screen) &&
-        (g =
-          `<div class="coop-turn">SPIELER ${A.actorIndex + 1} · ${J[A.character].name} IST DRAN</div>` + g),
-      (document.body.dataset.coop = A.coop && this.r.mode === "game" ? "true" : "false"),
       tst
         ? (Array.from(this.root.childNodes).forEach((n) => n !== tst && n.remove()), tst.insertAdjacentHTML("beforebegin", g))
         : (this.root.innerHTML = g),
@@ -14525,14 +13316,13 @@ class wC {
       g = J[A.character],
       cp = A.save.data.checkpoint,
       nav = [
-        ["coopSetup", "Zwei Spieler", "Ein Bildschirm · zu zweit", "coop"],
         ["talents", "Talentbaum", `${A.save.data.points} Punkte bereit`, "talents"],
         ["collection", "Sammlung", "Waffen & Synergien", "collection"],
         ["challenges", "Herausforderungen", "Vier Aufträge", "challenges"],
         ["stats", "Statistiken", "Deine Runs", "stats"],
         ["settings", "Einstellungen", "Klang & Effekte", "settings"],
       ];
-    return `<section class="screen home nm ${cp ? "nm-cp" : ""} ${this.nmLast ? "nm-static" : ""}" id="nm-screen"><div class="nm-stage ns-stage"><div class="nm-box"><div class="nm-tools">${this.button("fullscreen", x("fullscreen"), "nm-tool")}${this.button("quit", x("quit"), "nm-tool")}</div><div class="nm-eyebrow">NACHTSCHROTT / HAUPTMENÜ</div><h1 class="nm-title">NACHTSCHROTT</h1><i class="nm-hazard"></i><p class="nm-tag">Schrott sammeln. Nacht überstehen.</p><div class="nm-actions">${cp ? `<button class="nm-play continue-run" data-action="continueRun" data-id=""><i class="nm-tri"></i><span>Fortsetzen · Welle ${cp.wave}</span></button>` : ""}<button class="nm-play play ${cp ? "nm-alt" : ""}" data-action="enterHub" data-id=""><i class="nm-tri"></i><span>${cp ? "Neuer Lauf" : "Spielen"}</span></button></div><nav class="nm-nav">${nav.map(([a, n, s, ic]) => `<button class="nm-link" data-action="${a}" data-id="" title="${s}" aria-label="${n} · ${s}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="nm-plate"><button class="nm-arrow" data-action="preview" data-id="-1" aria-label="Vorheriger Held">‹</button><div class="nm-plate-text"><small>${g.title}</small><h3>${g.name}</h3><span class="nm-dots" aria-label="Held ${A.character + 1} von ${J.length}">${J.map((i, I) => `<i class="${I === A.character ? "on" : ""}"></i>`).join("")}</span></div><button class="nm-arrow" data-action="preview" data-id="1" aria-label="Nächster Held">›</button></div><footer class="nm-counts"><span><b>06+2</b><small>ARENEN</small></span><span><b>${String(j.length).padStart(2, "0")}</b><small>WAFFEN</small></span><span><b>04</b><small>BOSSE</small></span></footer>${this.button("credits", "Credits & Lizenzen", "nm-credits")}</div></div></section>`;
+    return `<section class="screen home nm ${cp ? "nm-cp" : ""} ${this.nmLast ? "nm-static" : ""}" id="nm-screen"><div class="nm-stage ns-stage"><div class="nm-box"><div class="nm-tools">${this.button("fullscreen", x("fullscreen"), "nm-tool")}${this.button("quit", x("quit"), "nm-tool")}</div><div class="nm-eyebrow">NACHTSCHROTT / HAUPTMENÜ</div><h1 class="nm-title">NACHTSCHROTT</h1><i class="nm-hazard"></i><p class="nm-tag">Schrott sammeln. Nacht überstehen.</p><div class="nm-actions">${cp ? `<button class="nm-play continue-run" data-action="continueRun" data-id=""><i class="nm-tri"></i><span>Fortsetzen · Welle ${cp.wave}</span></button>` : ""}<button class="nm-play play ${cp ? "nm-alt" : ""}" data-action="play" data-id=""><i class="nm-tri"></i><span>${cp ? "Neuer Lauf" : "Spielen"}</span></button></div><nav class="nm-nav">${nav.map(([a, n, s, ic]) => `<button class="nm-link" data-action="${a}" data-id="" title="${s}" aria-label="${n} · ${s}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="nm-plate"><button class="nm-arrow" data-action="preview" data-id="-1" aria-label="Vorheriger Held">‹</button><div class="nm-plate-text"><small>${g.title}</small><h3>${g.name}</h3><span class="nm-dots" aria-label="Held ${A.character + 1} von ${J.length}">${J.map((i, I) => `<i class="${I === A.character ? "on" : ""}"></i>`).join("")}</span></div><button class="nm-arrow" data-action="preview" data-id="1" aria-label="Nächster Held">›</button></div><footer class="nm-counts"><span><b>06+2</b><small>ARENEN</small></span><span><b>${String(j.length).padStart(2, "0")}</b><small>WAFFEN</small></span><span><b>04</b><small>BOSSE</small></span></footer>${this.button("credits", "Credits & Lizenzen", "nm-credits")}</div></div></section>`;
   }
   themeSwitch() {
     return "";
@@ -14602,29 +13392,12 @@ class wC {
         "",
       )}</div><div class="sheet-ability"><span class="ability-badge">${Fg(A.character)}</span><span><b>${CA[A.character].name}</b><small>${CA[A.character].desc}</small></span></div><span class="pill">${A.climb ? GA[A.climb - 1].name + " · endlos · Endgegner alle 10 Wellen" : IA[A.map].name + " · 20 Wellen · Elite 5/10/15 · Boss 20"}</span></div></section>`;
   }
-  coopSetup() {
-    const A = this.g,
-      g = Math.min(...this.crewHeroes.map((B) => A.maxDifficulty(B)));
-    return `<section class="screen dim coop-setup">${this.header("Gemeinsam durch die Nacht.", "Zwei Spieler · ein Bildschirm, eine Kamera")}<div class="coop-crew">${[0, 1].map((B) => `<section class="panel crew-player"><div class="eyebrow">SPIELER ${B + 1} · ${B ? "PFEILTASTEN / IJKL · O / RECHTE UMSCHALT: SPRINT · U: FÄHIGKEIT" : "WASD · LEER: SPRINT · E: FÄHIGKEIT"}</div><h3>Dein Held. Dein Arsenal.</h3><div class="character-grid">${J.map((E, o) => `<button class="char-card ${this.crewHeroes[B] === o ? "selected" : ""}" data-action="coopHero" data-id="${B}:${o}"><img class="portrait" src="${d.thumb("hero" + o)}" alt=""><b>${E.name}</b></button>`).join("")}</div><p class="notice crew-identity"><b>${J[this.crewHeroes[B]].name}</b> · ${J[this.crewHeroes[B]].perk}<br>${CA[this.crewHeroes[B]].name}: ${CA[this.crewHeroes[B]].desc}</p><div class="section-title">STARTWAFFE</div><div class="crew-weapons">${j.map((E) => `<button class="weapon-choice ${this.crewWeapons[B] === E.id ? "selected" : ""}" data-action="coopWeapon" data-id="${B}:${E.id}" title="${E.desc}">${x(E.id)}<small>${E.name}</small></button>`).join("")}</div><p class="notice">${j.find((E) => E.id === this.crewWeapons[B]).desc}</p></section>`).join("")}</div><div class="coop-options panel"><div><div class="section-title">GEMEINSAME ARENA</div><div class="row wrap">${IA.map((B, E) => this.button("map", B.name, "secondary compact " + (A.map === E && !A.climb ? "selected" : ""), String(E))).join("")}${GA.map((B, E) => this.button("climb", B.name + " · endlos", "secondary compact climb-button " + (A.climb === E + 1 ? "selected" : ""), String(E + 1))).join("")}</div><div class="row wrap crew-difficulty">${gA.map((B, E) => this.button("coopDifficulty", B.name + (E > g ? " · gesperrt" : ""), "secondary compact " + (A.difficulty === E ? "selected" : ""), String(E), E > g)).join("")}</div></div><div><p>Getrennte LP, Waffen, EP und Werkstätten. Zum Wiederbeleben <b>3 Sekunden</b> beim Partner bleiben. Erst wenn beide fallen, endet die Nacht. Zwei Controller werden unterstützt. Auf Touch: ein gemeinsames Bild – Spieler 1 steuert mit dem linken Stick, Spieler 2 mit dem rechten, jeder mit eigenen Aktionstasten.</p><p class="notice">Gemeinsame Läufe gelten für diese Sitzung; Wellen-Fortsetzen ist derzeit im Solomodus verfügbar. ${A.save.data.checkpoint ? "Ein neuer Lauf ersetzt den gespeicherten Sololauf." : ""}</p><div class="row wrap coop-start-row">${this.button("startCoop", "Zwei Spieler · gemeinsam starten →", "primary")}${this.returnScreen === "hub" ? "" : this.button("coopHub", "Zu zweit in den Hof", "secondary")}</div></div></div></section>`;
-  }
   nhSlots(W, owner = "") {
     return `<div class="hotbar nh-slots">${Array.from({ length: 6 }, (g, B) => {
       const E = W[B];
       return `<div class="slot nh-slot ${E ? "lv" + E.tier : "empty"} ${E?.mutation ? "mutated" : ""}" ${owner === "" ? `data-weapon-slot="${B}"` : ""} data-hs="${owner}:${B}" style="--rarity:${SA[E?.tier || 1]}" title="${E ? j.find((o) => o.id === E.id).name + " · Stufe " + iA[E.tier] : "Freier Waffenplatz"}">${E ? x(E.id) : "<small>+</small>"}<span>${E ? iA[E.tier] : ""}</span>${E ? `<em class="nh-lv">${iA[E.tier]}</em>` : ""}${E?.id === "crank" ? '<i class="nh-heat" aria-hidden="true"><b></b></i>' : ""}${E?.id === "turret" && owner === "" ? '<b class="ground-tag">AUTO</b>' : ""}</div>`;
     }).join("")}</div>`;
   }
-  coopHud() {
-    // t105u: Koop-HUD im Noir-Kreide-Stil des Kampf-HUD (P1 links, P2 rechts gespiegelt, Welle mittig).
-    const A = this.g,
-      S = A.coop.snapshot();
-    return `<div class="hud nh nh-coop coop-hud" id="hud"><i class="nh-ink" aria-hidden="true"></i>${S.map(
-      (B, E) =>
-        `<section class="nh-pane nh-p${E}"><div class="nh-corner"><div class="nh-panel nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="coop-hp-${E}"></b><span class="nh-lvl" id="coop-level-${E}"></span></div><div class="nh-bar nh-red"><i id="coop-hpbar-${E}"></i></div><div class="nh-r2"><span>P${E + 1} · ${J[B.character].name.toUpperCase()}</span><span class="nh-cmoney"><i class="nsi" style="--i:1"></i><b id="coop-money-${E}"></b></span></div><div class="nh-bar nh-cream"><i id="coop-xpbar-${E}"></i></div><small id="coop-xp-${E}" class="nh-cxp"></small></div>${this.nhSlots(B.weapons, E)}</div><div class="coop-edge nh-edge" id="coop-edge-${E}" hidden><i>➤</i> <b>BOSS</b></div><div class="coop-partner nh-edge" id="coop-partner-${E}" hidden><i>➤</i> <b>PARTNER</b></div><div class="coop-down nh-panel nh-down" id="coop-down-${E}" hidden></div><div class="ability-dock nh-dock"><button class="ability-button nh-ab" data-action="dash" data-id="${E}" aria-label="Spieler ${E + 1}: Ausweichsprint"><i class="nsi" style="--i:2"></i><span id="coop-dash-${E}"></span><kbd>${E ? "O" : "LEER"}</kbd></button><button class="ability-button nh-ab" data-action="ability" data-id="${E}" aria-label="Spieler ${E + 1}: Fähigkeit">${Fg(B.character)}<span id="coop-ability-${E}"></span><kbd>${E ? "U" : "E"}</kbd></button></div><div class="coop-help nh-help">${E ? "PFEILE / IJKL" : "WASD"} · NAH AM PARTNER: BELEBEN</div><div class="coop-boss nh-panel nh-boss" id="coop-boss-${E}" hidden><span id="coop-bossname-${E}"></span><div class="nh-bar nh-red"><i id="coop-bossbar-${E}"></i></div></div></section>`,
-    ).join(
-      "",
-    )}<div class="nh-tc coop-wave"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div class="nh-wave">WELLE ${String(A.wave).padStart(2, "0")} / ${A.endless ? "∞" : 20}</div><strong class="nh-time" id="coop-time-0"></strong><b id="coop-time-1" hidden></b>${A.climb ? `<small class="nh-climb"><span class="coop-climb">${A.climbState.def.unit} ${A.climbState.metres} m</span></small>` : ""}</div><div class="coop-pause nh-cpause">${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div></div>`;
-  }
-  // t138: HUD-Slots – Aufstiegs-Animation + Gatling-Hitzebalken
   slotSync(W, owner) {
     const now = performance.now();
     for (let Y = 0; Y < W.length; Y++) {
@@ -14637,71 +13410,6 @@ class wC {
         c.style.setProperty("--heat", h.toFixed(3)), c.classList.toggle("heat-on", h > 0.02 || w.vent > 0), c.classList.toggle("heat-lock", w.vent > 0), c.classList.toggle("heat-warn", !(w.vent > 0) && h > 0.7);
       }
     }
-  }
-  updateCoopHUD() {
-    const A = this.g,
-      g = A.coop.snapshot(),
-      B = A.enemies.objects.find((I) => I.active && I.type >= 8),
-      E = Math.max(0, Math.ceil(A.waveLength - A.waveTime)),
-      o = (I, C) => {
-        const Q = document.getElementById(I);
-        Q && (Q.textContent = C);
-      },
-      i = (I, C) => {
-        const Q = document.getElementById(I);
-        Q && (Q.style.width = V(C * 100, 0, 100) + "%");
-      };
-    g.forEach((I, C) => {
-      this.slotSync(I.weapons, C),
-      o(`coop-level-${C}`, `STUFE ${I.level}`),
-        o(`coop-hp-${C}`, `${Math.ceil(I.player.hp)} / ${Math.ceil(I.stats.hp)} LP`),
-        o(`coop-money-${C}`, String(Math.floor(I.money))),
-        i(`coop-hpbar-${C}`, I.player.hp / I.stats.hp),
-        i(`coop-xpbar-${C}`, I.xp / I.xpNeed),
-        o(
-          `coop-xp-${C}`,
-          `${Math.floor(I.xp)} / ${I.xpNeed} EP · Reichweite ${Math.round(I.stats.range * 100)} %`,
-        ),
-        o(`coop-time-${C}`, A.wave >= 20 && !A.bossDead && A.waveTime >= A.waveLength ? "BOSS" : String(E)),
-        o(`coop-dash-${C}`, I.dashCharges ? "SPRINT" : I.dashRecharge.toFixed(1) + " s"),
-        o(`coop-ability-${C}`, I.abilityCd ? Math.ceil(I.abilityCd) + " s" : "BEREIT");
-      const Q = document.getElementById(`coop-down-${C}`);
-      Q &&
-        ((Q.hidden = I.player.hp > 0),
-        I.player.hp <= 0 &&
-          (Q.textContent = `AM BODEN · Partner muss 3 s in der Nähe bleiben · ${A.coop.revive[C].toFixed(1)} / 3 s`));
-      for (const h of ["dash", "ability"]) {
-        const s = this.root.querySelector(`[data-action=${h}][data-id="${C}"]`);
-        s &&
-          ((s.disabled = I.player.hp <= 0),
-          s.classList.toggle("on-cooldown", h === "dash" ? !I.dashCharges : I.abilityCd > 0));
-      }
-      const a = C ? this.partnerRenderer : this.r;
-      if (a)
-        for (const [h, s] of [
-          ["edge", B],
-          ["partner", g[1 - C].player],
-        ]) {
-          const U = document.getElementById(`coop-${h}-${C}`);
-          if (!U) continue;
-          const M = (s?.x ?? 0) - a.camX,
-            r = (s?.y ?? 0) - a.camY,
-            Y = Math.abs(M) > a.viewWidth * 0.46 || Math.abs(r) > a.viewHeight * 0.44;
-          if (((U.hidden = !s || !Y), !U.hidden)) {
-            const c = Math.atan2(r, M);
-            (U.style.left = 50 + Math.cos(c) * 42 + "%"),
-              (U.style.top = 50 + Math.sin(c) * 22 + "%"),
-              U.style.setProperty("--angle", c + "rad"),
-              h === "partner" &&
-                (U.querySelector("b").textContent = g[1 - C].player.hp <= 0 ? "BELEBEN" : "PARTNER");
-          }
-        }
-      const t = document.getElementById(`coop-boss-${C}`);
-      t && (t.hidden = !B),
-        B &&
-          (o(`coop-bossname-${C}`, `${z[B.type].name} · PHASE ${Math.max(1, B.state)}`),
-          i(`coop-bossbar-${C}`, B.hp / B.maxHp));
-    });
   }
   difficultySelect() {
     const A = this.g,
@@ -14745,9 +13453,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return A.coop
-      ? this.coopHud()
-      : `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}${this.button("fullscreen", x("fullscreen"), "pause-btn fullscreen-btn nh-round nh-fs")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div>${!A.save.data.tutorialSeen && A.wave <= 2 && this.screen === "combat" ? `<aside class="onboarding nh-panel nh-guide"><strong>DEINE ERSTE NACHT</strong><p>${A.mobile ? "Links ziehen: laufen. Rechts: Sprint & Fähigkeit." : "WASD: laufen · LEER: Sprint · E: Fähigkeit."}<br>Angriffe zielen automatisch. Schrott & EP einsammeln.<br><b>ROT + ! = GEFAHR.</b> Seitlich ausweichen.<br>Schraubenknecht bleibt stehen; Ersatz kommt automatisch.</p>${this.button("dismissGuide", "Verstanden ✓", "nh-guidebtn")}</aside>` : ""}<div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}${this.button("fullscreen", x("fullscreen"), "pause-btn fullscreen-btn nh-round nh-fs")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div>${!A.save.data.tutorialSeen && A.wave <= 2 && this.screen === "combat" ? `<aside class="onboarding nh-panel nh-guide"><strong>DEINE ERSTE NACHT</strong><p>${A.mobile ? "Links ziehen: laufen. Rechts: Sprint & Fähigkeit." : "WASD: laufen · LEER: Sprint · E: Fähigkeit."}<br>Angriffe zielen automatisch. Schrott & EP einsammeln.<br><b>ROT + ! = GEFAHR.</b> Seitlich ausweichen.<br>Schraubenknecht bleibt stehen; Ersatz kommt automatisch.</p>${this.button("dismissGuide", "Verstanden ✓", "nh-guidebtn")}</aside>` : ""}<div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -14791,7 +13497,7 @@ class wC {
         ["combat", "shop"].includes(this.screen) &&
         B?.dataset.serial !== String(g.serial) &&
         (B?.remove(), this.root.insertAdjacentHTML("beforeend", this.acquisition())),
-      (this.screen === "combat" || A) && !this.g.coop && this.hudBars(this.g),
+      (this.screen === "combat" || A) && this.hudBars(this.g),
       (this.screen !== "combat" && !A) || (!A && performance.now() - this.lastHud < 65))
     )
       return;
@@ -14811,10 +13517,6 @@ class wC {
         : "SCHROTTSTURM ZIEHT AB" : "";
       eventLabel.hidden = !msg;
       if (eventLabel.textContent !== msg) eventLabel.textContent = msg;
-    }
-    if (E.coop) {
-      this.updateCoopHUD();
-      return;
     }
     const o = (Y, c) => {
       const R = document.getElementById(Y);
@@ -15102,7 +13804,7 @@ class wC {
           : tab === "s"
             ? `<div class="nw-cols nw-tabbody">${all.map(st).join("")}</div>`
             : `<div class="nw-slots">${slots}</div><div class="nw-wax-row">${wax || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div>`;
-    const next = A.coop ? (A.actorIndex === 0 ? "BEREIT · WEITER ZU SPIELER 2" : `GEMEINSAM IN WELLE ${A.wave + 1}`) : `LOS · WELLE ${A.wave + 1} ▸`;
+    const next = `LOS · WELLE ${A.wave + 1} ▸`;
     return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box">${A.coop ? `<div class="nw-eyebrow">SPIELER ${(A.actorIndex ?? 0) + 1}</div>` : ""}<h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, A.coop ? "nw-next nw-long" : "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
       this.wsBuildOpen
         ? `<div class="nw-sheet" role="dialog" aria-label="Dein Build"><h4>DEIN BUILD · ALLE WERTE</h4><div class="nw-cols">${all.map(st).join("")}</div><h5>GEGENSTÄNDE <small>ANTIPPEN: EIN EXEMPLAR VERKAUFEN</small></h5><div class="nw-items">${items || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div><p class="nw-note">Doppelte Waffe = mindestens +1 Stufe, maximal IV. ${Math.round(A.rules.waveHeal * 100)} % Wellenheilung · Mutationen bleiben erhalten.<br>Mutationen ab III: Schraubenknecht ≥140 % Technik · Lichtgabel ≥2 Blitzsprünge</p>${this.button("wsBuild", "SCHLIESSEN ×", "nw-close")}</div>`
@@ -15648,50 +14350,7 @@ class wC {
   end() {
     const A = this.g,
       g = this.screen === "victory";
-    return `<div class="modal-wrap end-wrap"><div class="modal end-modal ${g ? "end-won" : "end-lost"}" style="max-width:900px"><div class="eyebrow">${g ? "DER MORGEN GEHÖRT DIR" : "DIE NACHT HAT NOCH HUNGER"}</div><h2 style="font-size:48px">${g ? "Krone geklaut." : "Knapp daneben."}</h2><p class="sub">${g ? z[IA[A.map].boss].name + " ist Geschichte. Dein Build noch lange nicht." : "Dein nächster Run beginnt nicht bei null. Nur bei Welle 1."}</p><div class="summary-stats"><div><b>${A.wave}</b><span>WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>KAMPFZEIT</span></div><div><b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (g ? 5 : 0)}</b><span>TALENTPUNKTE</span></div></div><p class="difficulty-result" style="color:${A.rules.color}">${A.rules.name} · ${A.climb ? GA[A.climb - 1].name + " · " + A.climbState.def.unit + " " + A.climbState.metres + " m" : IA[A.map].name}${g && !A.testRun ? " · Für diesen Helden gemeistert" : ""}</p><div class="run-extra-stats"><span>BESTE SERIE <b>${A.maxKillStreak}</b></span><span>SCHADEN <b>${Math.floor(A.runDamage).toLocaleString("de-DE")}</b></span></div><p class="end-build">DEIN BUILD<br><span style="color:#eadbb8">${A.weapons.map((B) => B.mutation || j.find((E) => E.id === B.id).name + " " + ["", "I", "II", "III", "IV"][B.tier]).join(" · ")}</span></p><div class="row" style="justify-content:center;flex-wrap:wrap">${this.button("hubReturn", "Zurück in den Hof", "primary hub-return")}${this.button("restart", "Noch eine Nacht →", "secondary")}${g ? this.button("endless", "Endlos weitermachen", "secondary") : ""}${this.button("talents", "✦ " + A.save.data.points + " Punkte ausgeben", "secondary")}${this.button("home", "Hauptmenü", "textbtn")}</div><p class="notice">${A.testRun ? "Testlauf: kein Fortschritt gespeichert." : "Fortschritt gespeichert · Herausforderungen können zusätzliche Punkte bringen."}</p></div></div>`;
-  }
-  openStation(A) {
-    const g = this.g;
-    (this.hubFrom = A),
-      (this.hubMenuOpen = !1),
-      (g.phase = "menu"),
-      (this.returnScreen = "hub"),
-      A === "werkstatt"
-        ? (this.screen = "talents")
-        : A === "tor" && g.hubPartner
-          ? ((this.crewHeroes = [g.character, g.hubPartner.hero]),
-            (this.crewWeapons = this.crewHeroes.map((B) => J[B].weapon)),
-            (g.difficulty = Math.min(g.difficulty, ...this.crewHeroes.map((B) => g.maxDifficulty(B)))),
-            (this.screen = "coopSetup"))
-          : ((this.screen = "characters"), (this.charMode = A === "unterkunft" ? "hero" : "run")),
-      this.render();
-  }
-  toggleHubMenu() {
-    this.screen === "hub" && ((this.hubMenuOpen = !this.hubMenuOpen), this.render());
-  }
-  hubHud() {
-    const A = this.g,
-      g = J[A.character],
-      B = A.hubNear ? wg(A.hubNear) : void 0,
-      E = document.body.classList.contains("touch-device"),
-      o = B
-        ? `<button class="hub-prompt at-${B.id}" data-action="hubInteract" data-id="${B.id}"><kbd>${E ? "Tippen" : "E"}</kbd><span><b>${B.name}</b><small>${B.verb}</small></span></button>`
-        : "",
-      i = this.hubMenuOpen
-        ? `<div class="modal-wrap hub-menu-wrap"><div class="modal narrow panel hub-menu"><div class="eyebrow">DER HOF</div><h2>Kurze Pause im Hof.</h2><p class="sub">${g.name} wartet im Hof.</p><div class="menu-buttons">${this.button("hubMenu", "Weiter", "primary")}${this.button("hubSettings", "Einstellungen")}${this.button("hubHelp", "Steuerung & Regeln")}${A.hubPartner ? this.button("hubLeave", "Spieler 2 verabschieden") : this.button("hubJoin", "Spieler 2 dazuholen")}${this.button("home", "Hauptmenü", "secondary")}</div><p class="notice">ESC / Controller B schließt dieses Menü.</p></div></div>`
-        : "",
-      I = A.hubPartner,
-      C = I
-        ? `<div class="hub-place hub-place-p2"><span class="eyebrow">SPIELER 2</span><b>${J[I.hero].name}</b><small>${J[I.hero].title}</small></div>`
-        : `<button class="hub-join" data-action="hubJoin" aria-label="Spieler 2 kommt dazu"><span>＋</span><b>Spieler 2</b>${E ? "" : "<kbd>O</kbd>"}</button>`,
-      Q = I
-        ? E
-          ? "Zu zweit, ein Bildschirm · P1: Stick links · P2: Stick rechts · zur Tür gehen und antippen"
-          : "P1: WASD · E   ·   P2: Pfeile / IJKL · O   ·   ESC: Menü"
-        : E
-          ? "Links ziehen: laufen · Zur Tür gehen und antippen"
-          : "WASD / Pfeile: laufen · E: benutzen · O: Spieler 2 · ESC: Menü";
-    return `<section class="hub-hud${I ? " hub-duo" : ""}"><div class="hub-place hub-place-p1"><span class="eyebrow">${I ? "SPIELER 1" : "DER HOF"}</span><b>${g.name}</b><small>${g.title}</small></div>${C}<div class="hub-actions">${this.button("hubMenu", x("pause"), "icon-button hub-menu-btn")}</div>${o}<p class="hub-hint">${Q}</p></section>${i}`;
+    return `<div class="modal-wrap end-wrap"><div class="modal end-modal ${g ? "end-won" : "end-lost"}" style="max-width:900px"><div class="eyebrow">${g ? "DER MORGEN GEHÖRT DIR" : "DIE NACHT HAT NOCH HUNGER"}</div><h2 style="font-size:48px">${g ? "Krone geklaut." : "Knapp daneben."}</h2><p class="sub">${g ? z[IA[A.map].boss].name + " ist Geschichte. Dein Build noch lange nicht." : "Dein nächster Run beginnt nicht bei null. Nur bei Welle 1."}</p><div class="summary-stats"><div><b>${A.wave}</b><span>WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>KAMPFZEIT</span></div><div><b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (g ? 5 : 0)}</b><span>TALENTPUNKTE</span></div></div><p class="difficulty-result" style="color:${A.rules.color}">${A.rules.name} · ${A.climb ? GA[A.climb - 1].name + " · " + A.climbState.def.unit + " " + A.climbState.metres + " m" : IA[A.map].name}${g && !A.testRun ? " · Für diesen Helden gemeistert" : ""}</p><div class="run-extra-stats"><span>BESTE SERIE <b>${A.maxKillStreak}</b></span><span>SCHADEN <b>${Math.floor(A.runDamage).toLocaleString("de-DE")}</b></span></div><p class="end-build">DEIN BUILD<br><span style="color:#eadbb8">${A.weapons.map((B) => B.mutation || j.find((E) => E.id === B.id).name + " " + ["", "I", "II", "III", "IV"][B.tier]).join(" · ")}</span></p><div class="row" style="justify-content:center;flex-wrap:wrap">${this.button("restart", "Noch eine Nacht →", "primary")}${this.button("home", "Hauptmenü", "secondary")}${g ? this.button("endless", "Endlos weitermachen", "secondary") : ""}${this.button("talents", "✦ " + A.save.data.points + " Punkte ausgeben", "secondary")}${this.button("home", "Hauptmenü", "textbtn")}</div><p class="notice">${A.testRun ? "Testlauf: kein Fortschritt gespeichert." : "Fortschritt gespeichert · Herausforderungen können zusätzliche Punkte bringen."}</p></div></div>`;
   }
   back() {
     if (
@@ -15709,20 +14368,8 @@ class wC {
         ?.focus({ preventScroll: !0 });
       return;
     }
-    if (["talents", "characters", "coopSetup"].includes(this.screen) && this.returnScreen === "hub") {
-      (this.charMode = "full"), this.g.enterHub({ at: this.hubFrom });
-      return;
-    }
-    if (this.screen === "settings" && this.returnScreen === "hub") {
-      (this.screen = "hub"), (this.hubMenuOpen = !0), this.render();
-      return;
-    }
     if (this.screen === "settings") {
       (this.screen = this.returnScreen), this.render();
-      return;
-    }
-    if (this.screen === "collection" && this.returnScreen === "hub") {
-      (this.screen = "hub"), (this.hubMenuOpen = !0), this.render();
       return;
     }
     if (this.screen === "collection" && this.returnScreen === "pause") {
@@ -15745,28 +14392,6 @@ class wC {
   action(A, g, B) {
     const E = this.g;
     switch (A) {
-      case "coopSetup":
-        (this.screen = "coopSetup"), (this.returnScreen = "home"), this.render();
-        break;
-      case "coopHero": {
-        const [o, i] = g.split(":").map(Number);
-        (this.crewHeroes[o] = i),
-          (this.crewWeapons[o] = J[i].weapon),
-          (E.difficulty = Math.min(E.difficulty, ...this.crewHeroes.map((I) => E.maxDifficulty(I)))),
-          this.render();
-        break;
-      }
-      case "coopWeapon": {
-        const [o, i] = g.split(":");
-        (this.crewWeapons[Number(o)] = i), this.render();
-        break;
-      }
-      case "coopDifficulty":
-        (E.difficulty = Number(g)), this.render();
-        break;
-      case "startCoop":
-        E.startCoop(this.crewHeroes, this.crewWeapons);
-        break;
       case "uiTheme": {
         const o = ["a", "b", "c"].includes(g) ? g : "a";
         (this.g.save.data.settings.uiTheme = o),
@@ -15783,10 +14408,10 @@ class wC {
         (this.screen = "credits"), this.render();
         break;
       case "dash":
-        E.withActor(E.coop ? Number(g || 0) : 0, () => E.dash()), this.updateHUD(!0);
+        E.dash(), this.updateHUD(!0);
         break;
       case "ability":
-        E.withActor(E.coop ? Number(g || 0) : 0, () => E.ability()), this.updateHUD(!0);
+        E.ability(), this.updateHUD(!0);
         break;
       case "difficulty":
         (this.difficultyInfo = Number(g)),
@@ -15830,7 +14455,6 @@ class wC {
       }
       case "home":
         (this.charMode = "full"),
-          (E.hubPartner = void 0),
           (E.phase = "menu"),
           (this.screen = "home"),
           this.render();
@@ -15838,34 +14462,8 @@ class wC {
       case "back":
         this.back();
         break;
-      case "enterHub":
-        (this.r.camX = this.r.camY = 0), E.enterHub(), (this.r.camX = E.player.x), (this.r.camY = E.player.y);
-        break;
-      case "hubJoin":
-        (this.hubMenuOpen = !1), E.hubJoin(), this.render();
-        break;
-      case "hubLeave":
-        E.hubLeave(), this.render();
-        break;
-      case "coopHub":
-        (E.character = this.crewHeroes[0]),
-          E.recalc(),
-          (this.r.camX = this.r.camY = 0),
-          E.enterHub({ partner: this.crewHeroes[1] }),
-          (this.r.camX = E.player.x),
-          (this.r.camY = E.player.y);
-        break;
-      case "hubReturn":
-        E.enterHub({ fromRun: !0 }), (this.r.camX = E.player.x), (this.r.camY = E.player.y);
-        break;
-      case "hubInteract":
-        E.hubInteract(g || void 0);
-        break;
-      case "hubMenu":
-        this.toggleHubMenu();
-        break;
-      case "hubSettings":
-        (this.hubMenuOpen = !1), (this.screen = "settings"), (this.returnScreen = "hub"), this.render();
+      case "play":
+        (this.screen = "characters"), (this.returnScreen = "home"), this.render();
         break;
       case "characters":
         (this.screen = "characters"), (this.returnScreen = "home"), this.render();
@@ -15944,12 +14542,7 @@ class wC {
         (this.charMode = "full"), E.discover(E.startWeapon), (this.r.camX = 0), (this.r.camY = 0), E.start();
         break;
       case "restart":
-        E.coop
-          ? E.startCoop(
-              E.coop.snapshot().map((o) => o.character),
-              E.coop.actors.map((o) => o.startWeapon),
-            )
-          : E.start();
+        E.start();
         break;
       case "pause":
         E.pause();
@@ -16042,7 +14635,7 @@ class wC {
         break;
       case "talents":
         ["defeat", "victory"].includes(this.screen)
-          ? ((E.phase = "menu"), (this.hubFrom = "werkstatt"), (this.returnScreen = "hub"))
+          ? ((E.phase = "menu"), (this.returnScreen = "home"))
           : (this.returnScreen = "home"),
           (this.screen = "talents"),
           this.render();
@@ -16101,9 +14694,6 @@ class wC {
         break;
       case "collection":
         (this.screen = "collection"), (this.returnScreen = "home"), this.render();
-        break;
-      case "hubHelp":
-        (this.screen = "collection"), (this.tab = "rules"), (this.returnScreen = "hub"), this.render();
         break;
       case "help":
         (this.screen = "collection"), (this.tab = "rules"), (this.returnScreen = "pause"), this.render();
@@ -16239,27 +14829,22 @@ const eA = new JA(),
   T = new To(() => eA.data.settings),
   K = new mi(eA, T),
   OA = new FC(document.getElementById("game"), K),
-  O = new wC(document.getElementById("ui"), K, OA),
-  KC = OA;
-O.partnerRenderer = OA;
+  O = new wC(document.getElementById("ui"), K, OA);
 await arkLoad(V(K.map | 0, 0, IA.length - 1));
 arkActivate(K.map, K);
 const RA = new Set();
 let jB = innerWidth / 2 + 100,
   uB = innerHeight / 2,
   xg = !1;
-const lB = [new Set(), new Set()];
+const lB = [new Set()];
 let UB = 0,
   TA = !1,
   rB = performance.now();
 function v() {
   return K.phase === "combat" && O.screen === "combat";
 }
-function KA() {
-  return K.phase === "hub" && O.screen === "hub" && !O.hubMenuOpen;
-}
 function ag() {
-  return v() || KA();
+  return v();
 }
 window.addEventListener("keydown", (e) => {
   if (
@@ -16273,24 +14858,9 @@ window.addEventListener("keydown", (e) => {
     if (
       (e.code === "Space" && v() && (e.preventDefault(), K.withActor(0, () => K.dash())),
       e.code === "KeyE" && v() && K.withActor(0, () => K.ability()),
-      K.coop &&
-        v() &&
-        (["ShiftRight", "KeyO"].includes(e.code) && K.withActor(1, () => K.dash()),
-        e.code === "KeyU" && K.withActor(1, () => K.ability())),
-      K.phase === "hub" && O.screen === "hub")
-    ) {
-      const hm = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
-      e.code === "Escape"
-        ? O.toggleHubMenu()
-        : O.hubMenuOpen && hm
-          ? (document.body.classList.add("ns-pad"), O.focusMove(...hm))
-          : KA() && ["KeyE", "Enter", "Space", "NumpadEnter"].includes(e.code)
-          ? (e.preventDefault(), K.hubInteract())
-          : KA() &&
-            ["KeyO", "KeyU", "ShiftRight"].includes(e.code) &&
-            (K.hubPartner ? K.hubInteract() : K.hubJoin());
+      !1)
+    )
       return;
-    }
     if (
       (e.code === "Escape" && (v() ? K.pause() : O.back()),
       e.code === "KeyQ" &&
@@ -16339,25 +14909,7 @@ window.addEventListener("pointerdown", () => T.init());
 function YB(e, A = 0) {
   const g = lB[A],
     B = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[A];
-  if (A === 1 && KA()) {
-    const a = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[1],
-      t = lB[1];
-    if (!a) return;
-    const h = (U) => {
-        const M = a.axes[U] || 0;
-        return Math.abs(M) < 0.18 ? 0 : ((Math.abs(M) - 0.18) / 0.82) * Math.sign(M);
-      },
-      s = (U) => a.buttons[U]?.pressed && !t.has(U);
-    if (((s(0) || s(9)) && !K.hubPartner ? K.hubJoin() : s(0) && K.hubInteract(), K.hubPartner)) {
-      const U = h(0),
-        M = h(1),
-        r = Math.max(1, Math.hypot(U, M));
-      (U || M) && ((K.hubPartner.input.x = U / r), (K.hubPartner.input.y = M / r));
-    }
-    a.buttons.forEach((U, M) => (U.pressed ? t.add(M) : t.delete(M)));
-    return;
-  }
-  if (!v() && A !== (K.coop?.current ?? 0)) return;
+  if (!v() && A !== 0) return;
   if (!B) {
     TA = !1;
     return;
@@ -16374,15 +14926,9 @@ function YB(e, A = 0) {
   const Q = (a) => B.buttons[a]?.pressed && !g.has(a);
   if (
     (Q(9) && (T.init(), (v() || O.screen === "pause") && K.pause()),
-    K.phase === "hub" && O.screen === "hub" && ((Q(9) || Q(1)) && O.toggleHubMenu(), KA()))
-  ) {
-    if ((Q(0) && K.hubInteract(), TA && (o || i))) {
-      const a = Math.max(1, Math.hypot(o, i));
-      (K.input.x = o / a), (K.input.y = i / a);
-    }
-    B.buttons.forEach((a, t) => (a.pressed ? g.add(t) : g.delete(t)));
+    !1)
+  )
     return;
-  }
   if (
     (Q(1) && !v() && O.back(),
     Q(3) &&
@@ -16416,11 +14962,11 @@ function YB(e, A = 0) {
   B.buttons.forEach((a, t) => (a.pressed ? g.add(t) : g.delete(t)));
 }
 const mg = { active: !1, id: -1, ox: 0, oy: 0, x: 0, y: 0 },
-  qA = [mg, { ...mg }],
+  qA = [mg],
   sg = document.createElement("div");
 sg.className = "touch-controls";
 sg.innerHTML =
-  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="virtual-joystick" id="virtual-joystick-2"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten ↻</div>';
+  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten ↻</div>';
 document.body.append(sg);
 const eg = Array.from(sg.querySelectorAll(".virtual-joystick")),
   OB = eg.map((e) => e.querySelector("i"));
@@ -16437,17 +14983,8 @@ window.addEventListener(
   "pointerdown",
   (e) => {
     if (e.pointerType !== "touch" || !ag() || e.target.closest("button,input")) return;
-    let A = 0;
-    if (K.coop || (KA() && K.hubPartner))
-      A =
-        innerWidth >= innerHeight
-          ? e.clientX >= innerWidth / 2
-            ? 1
-            : 0
-          : e.clientY >= innerHeight / 2
-            ? 1
-            : 0;
-    else if (e.clientX > innerWidth * 0.58) return;
+    const A = 0;
+    if (e.clientX > innerWidth * 0.58) return;
     const g = qA[A];
     g.active ||
       (e.preventDefault(),
@@ -16499,7 +15036,7 @@ if (
     (A.href = "./icon-192.png"),
     document.head.append(A),
     (jg = oE({
-      runActive: () => K.phase !== "menu" && K.phase !== "hub",
+      runActive: () => K.phase !== "menu",
       toast: (g) => {
         K.onToast(g), document.querySelector(".toast")?.classList.add("update-toast");
       },
@@ -16516,31 +15053,18 @@ const nA = {
 function HB(e) {
   const A = (e - rB) / 1e3;
   rB = e;
-  const g = V(A, 0.001, 0.04),
-    B = K.coop ? 2 : 1,
-    E = !!K.coop || (K.phase === "hub" && !!K.hubPartner);
-  for (let Q = 0; Q < B; Q++)
-    K.withActor(Q, () => {
-      const a = Q ? ["ArrowRight", "KeyL"] : E ? ["KeyD"] : ["KeyD", "ArrowRight"],
-        t = Q ? ["ArrowLeft", "KeyJ"] : E ? ["KeyA"] : ["KeyA", "ArrowLeft"],
-        h = Q ? ["ArrowDown", "KeyK"] : E ? ["KeyS"] : ["KeyS", "ArrowDown"],
-        s = Q ? ["ArrowUp", "KeyI"] : E ? ["KeyW"] : ["KeyW", "ArrowUp"],
-        U = Number(a.some((c) => RA.has(c))) - Number(t.some((c) => RA.has(c))),
-        M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
-        r = Math.max(1, Math.hypot(U, M));
-      (K.input.x = U / r), (K.input.y = M / r);
-      const Y = qA[Q];
-      Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, Q);
-    });
-  if (K.phase === "hub" && K.hubPartner) {
-    const Q = K.hubPartner.input,
-      a = (M) => Number(M.some((r) => RA.has(r))),
-      t = a(["ArrowRight", "KeyL"]) - a(["ArrowLeft", "KeyJ"]),
-      h = a(["ArrowDown", "KeyK"]) - a(["ArrowUp", "KeyI"]),
-      s = Math.max(1, Math.hypot(t, h));
-    (Q.x = KA() ? t / s : 0), (Q.y = KA() ? h / s : 0);
-    const U = qA[1];
-    U.active && KA() && ((Q.x = U.x), (Q.y = U.y)), YB(e, 1);
+  const g = V(A, 0.001, 0.04);
+  {
+    const a = ["KeyD", "ArrowRight"],
+      t = ["KeyA", "ArrowLeft"],
+      h = ["KeyS", "ArrowDown"],
+      s = ["KeyW", "ArrowUp"],
+      U = Number(a.some((c) => RA.has(c))) - Number(t.some((c) => RA.has(c))),
+      M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
+      r = Math.max(1, Math.hypot(U, M));
+    (K.input.x = U / r), (K.input.y = M / r);
+    const Y = qA[0];
+    Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, 0);
   }
   if (xg) {
     const a = OA.worldMouse(jB, uB);
@@ -16554,8 +15078,8 @@ function HB(e) {
     });
   }
   jg?.tick(), (T.combat = v()), T.update();
-  const o = K.phase !== "menu" && K.phase !== "hub" && K.phase !== "defeat" && K.phase !== "victory";
-  T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : K.phase === "hub" ? 0.35 : 0.45),
+  const o = K.phase !== "menu" && K.phase !== "defeat" && K.phase !== "victory";
+  T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : 0.45),
     T.setMusic(o ? "combat" : "hub"),
     o && (K.wave >= 16 || K.bossSpawned) && T.loadBank("boss");
   const i = performance.now();
@@ -16575,7 +15099,6 @@ Object.assign(window, {
     game: K,
     ui: O,
     renderer: OA,
-    partnerRenderer: KC,
     save: eA,
     metrics: nA,
     touchState: mg,
@@ -16586,7 +15109,6 @@ Object.assign(window, {
     AutoUpdater: KB,
     world: { covers: FA, resolveCover: HA, sweptCover: PA },
     ark: { ARK, ARKDEF, NATDEF, natFloor, load: arkLoad, activate: arkActivate, clamp: arkClamp, inside: arkInside, get inner() { return [ARX, ARY]; } },
-    hub: { HUB_STATIONS: yA },
     cut: Kg,
     get updater() {
       return jg;
