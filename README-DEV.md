@@ -1,4 +1,4 @@
-# Nachtschrott – Entwicklung
+# Scrap Buddies (Repo: nachtschrott) – Entwicklung
 
 Der ursprüngliche Quellcode existiert nicht mehr; `index.html` wird aus lesbaren Quellen unter `src/` gebaut:
 
@@ -43,6 +43,12 @@ im Code verwenden.
   Mondsichel 8, Nietenrepetierer 10, Mottenlaterne 12, Lichtgabel 15, Kurbelkanone 18, Schraubenknecht 21.
   Helden zusammen mit ihrer Startwaffe. Gesperrte Waffen erscheinen nicht in Werkstatt und Kapseln.
 - Alte Spielstände bekommen Sterne einmalig aus Verlauf, Siegen und Bestwelle.
+
+## Nur Querformat
+
+Ist das Fenster höher als breit, deckt `#rotate-hint` (siehe `ORIENT` in `src/flow.js`) alles ab, der Kampf wird pausiert,
+`#ui` und Canvas sind `inert`, Tasten werden ignoriert. Quer geht es mit dem Pause-Bildschirm weiter. Keine Vollbild-Taste;
+`screen.orientation.lock` wird nur still versucht. Test: `node tools/tests/orientation.cjs`.
 
 ## Sprache
 

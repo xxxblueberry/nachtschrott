@@ -321,7 +321,7 @@ function devPanelHTML() {
     const n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length;
     return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">↺</button></summary><div class="dev-body">${rows}</div></details>`;
   }).join("");
-  return `<div class="dev-head"><small>Nachtschrott / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">✕</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
+  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">✕</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
 }
 function devRender() {
   const p = document.getElementById("devmenu");
@@ -13301,7 +13301,7 @@ class wC {
     return `<button ${A === "pause" ? 'aria-label="Pause"' : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
   }
   header(A, g, B = "") {
-    return `<header class="header"><div><div class="eyebrow">NACHTSCHROTT / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
+    return `<header class="header"><div><div class="eyebrow">SCRAP BUDDIES / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
   }
   render() {
     const A = this.g;
@@ -14013,7 +14013,7 @@ class wC {
       .join("");
     const labels = L.rows.map((r, i) => `<div class="tb-rowlabel${r.name.length > 12 ? " tb-long" : ""}" style="--y:${L.Y[i]}px;--py:${L.PY[i] - 44}px;--d:${(0.15 + i * 0.12).toFixed(2)}s">${r.name}</div>`).join("");
     const gear = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 1.5h3.4l.5 2.6a8.3 8.3 0 0 1 2.1.9l2.2-1.5 2.4 2.4-1.5 2.2c.4.7.7 1.4.9 2.1l2.6.5v3.4l-2.6.5a8.3 8.3 0 0 1-.9 2.1l1.5 2.2-2.4 2.4-2.2-1.5a8.3 8.3 0 0 1-2.1.9l-.5 2.6h-3.4l-.5-2.6a8.3 8.3 0 0 1-2.1-.9l-2.2 1.5-2.4-2.4 1.5-2.2a8.3 8.3 0 0 1-.9-2.1l-2.6-.5v-3.4l2.6-.5c.2-.7.5-1.4.9-2.1L3.1 5.9l2.4-2.4 2.2 1.5c.7-.4 1.4-.7 2.1-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>`;
-    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">NACHTSCHROTT / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>▼</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>←</i>Zurück</button></footer></div></div></div></section>`;
+    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">SCRAP BUDDIES / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>▼</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>←</i>Zurück</button></footer></div></div></div></section>`;
   }
   talentDetail() {
     const A = b.find((o) => o.id === this.selectedTalent) || b[0],
@@ -14444,7 +14444,7 @@ class wC {
           i = URL.createObjectURL(o),
           I = document.createElement("a");
         (I.href = i),
-          (I.download = "nachtschrott-sicherung.json"),
+          (I.download = "scrap-buddies-sicherung.json"),
           I.click(),
           setTimeout(() => URL.revokeObjectURL(i), 1e3),
           this.toast("Sicherung exportiert.");
@@ -14464,7 +14464,7 @@ class wC {
                 this.importCandidate = JA.parse(await i.text());
               } catch {
                 this.importError =
-                  "Ungültige Sicherung. Erwartet wird eine NACHTSCHROTT-JSON-Datei unter 1 MB. Dein Spielstand bleibt unverändert.";
+                  "Ungültige Sicherung. Erwartet wird eine Scrap-Buddies-JSON-Datei unter 1 MB. Dein Spielstand bleibt unverändert.";
               }
               this.render();
             }

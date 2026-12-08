@@ -8,6 +8,9 @@ function setLang(l) {
   try {
     I18N.applyAll();
   } catch {}
+  try {
+    ORIENT.text();
+  } catch {}
 }
 // ===== Kurze, kindgerechte Texte für Helden, Waffen, Arenen, Schwierigkeit =====
 const KT = {
@@ -274,7 +277,7 @@ Object.assign(wC.prototype, {
         ["stats", L("Stats", "Statistik"), "stats", ""],
         ["settings", L("Settings", "Optionen"), "settings", ""],
       ];
-    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">NACHTSCHROTT</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>★</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
+    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">SCRAP BUDDIES</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>★</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
   },
   // ---------- Auswahl in Schritten: Held → Arena → Waffe → Schwierigkeit ----------
   flowSteps: ["hero", "arena", "weapon", "difficulty"],
@@ -518,8 +521,8 @@ Object.assign(wC.prototype, {
       esc = (t) => t.replaceAll("&", "&amp;").replaceAll("<", "&lt;"),
       pages = [
         L(
-          "Nachtschrott – a game made for the night shift. Code, procedural graphics and music: MIT licence. Heroes, foes and weapons come from the project's own sprite sheets. No assets from other games.",
-          "Nachtschrott – gemacht für die Nachtschicht. Code, prozedurale Grafik und Musik: MIT-Lizenz. Helden, Gegner und Waffen stammen aus den eigenen Sprite-Sheets des Projekts. Keine Assets aus anderen Spielen.",
+          "Scrap Buddies – a game about scrap heroes on the night shift. Code, procedural graphics and music: MIT licence. Heroes, foes and weapons come from the project's own sprite sheets. No assets from other games.",
+          "Scrap Buddies – ein Spiel über Schrott-Helden in der Nachtschicht. Code, prozedurale Grafik und Musik: MIT-Lizenz. Helden, Gegner und Waffen stammen aus den eigenen Sprite-Sheets des Projekts. Keine Assets aus anderen Spielen.",
         ),
         L(
           "Sounds: CC0 recordings by Kenney (kenney.nl), The Free Firearm Sound Library, Still North Media, StarNinjas, artisticdude, Ogrebane, rubberduck, yd, JaggedStone, SketchMan3, MouseBYTE and BMacZero (OpenGameArt.org). Textures: CC0 by ambientCG (Lennart Demes).",
@@ -679,3 +682,68 @@ Object.assign(wC.prototype, {
     return baseBack.call(this);
   };
 }
+
+// ===== Nur Querformat: im Hochformat deckt ein Hinweis alles ab, das Spiel pausiert =====
+const ORIENT = {
+  blocked: !1,
+  el: null,
+  isPortrait() {
+    return innerHeight > innerWidth;
+  },
+  text() {
+    const e = this.el;
+    if (!e) return;
+    e.querySelector("b").textContent = L("Turn your phone sideways!", "Dreh dein Handy quer!");
+    e.querySelector("span").textContent = L("Scrap Buddies is played in landscape.", "Scrap Buddies spielst du im Querformat.");
+    e.setAttribute("aria-label", L("Turn your phone sideways", "Dreh dein Handy quer"));
+  },
+  build() {
+    if (this.el || !document.body) return;
+    const e = document.createElement("div");
+    e.id = "rotate-hint";
+    e.setAttribute("role", "alert");
+    e.hidden = !0;
+    e.innerHTML =
+      '<div class="rot-card"><svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="4" width="26" height="56" rx="6" fill="#2b2118" stroke="#ffcc45" stroke-width="3"/><rect x="24" y="10" width="16" height="38" rx="2" fill="#ff9a3c"/><circle cx="32" cy="54" r="2.5" fill="#ffcc45"/></svg><svg class="rot-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 36a22 22 0 0 0 40 8" fill="none" stroke="#ffcc45" stroke-width="5" stroke-linecap="round"/><path d="M54 30l-2 16-14-8z" fill="#ffcc45"/></svg><b></b><span></span></div>';
+    document.body.append(e);
+    this.el = e;
+    this.text();
+    for (const t of ["pointerdown", "pointerup", "touchstart", "touchmove", "mousedown", "click", "wheel", "contextmenu"]) e.addEventListener(t, (ev) => (ev.stopPropagation(), ev.cancelable && ev.preventDefault()), { passive: !1 });
+  },
+  apply() {
+    this.build();
+    const on = this.isPortrait();
+    if (on === this.blocked) return;
+    this.blocked = on;
+    if (!this.el) return;
+    this.el.hidden = !on;
+    document.body.classList.toggle("rot-block", on);
+    for (const id of ["ui", "game"]) {
+      const n = document.getElementById(id);
+      n && (on ? n.setAttribute("inert", "") : n.removeAttribute("inert"));
+    }
+    if (on) {
+      // Kampf anhalten, Tasten und Berührungen zurücksetzen
+      try {
+        const g = globalThis.nachtschrott?.game;
+        g && g.phase === "combat" && g.pause();
+      } catch {}
+      document.activeElement?.blur?.();
+    }
+  },
+  init() {
+    const f = () => this.apply();
+    addEventListener("resize", f);
+    addEventListener("orientationchange", f);
+    // Tasten im Hochformat ignorieren (vor allen anderen Zuhörern)
+    for (const t of ["keydown", "keyup"]) addEventListener(t, (e) => this.blocked && (e.stopImmediatePropagation(), e.preventDefault()), !0);
+    // Sperre nur versuchen, wenn der Browser sie ohne Vollbild erlaubt – der Hinweis genügt sonst
+    addEventListener("pointerdown", () => {
+      try {
+        screen.orientation?.lock?.("landscape")?.catch(() => {});
+      } catch {}
+    }, { once: !0 });
+    this.apply();
+  },
+};
+ORIENT.init();
