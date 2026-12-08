@@ -1,8 +1,8 @@
 {
-  "name": "Nachtschrott — Drei Gesichter",
-  "short_name": "Nachtschrott",
-  "lang": "de",
-  "description": "Ein eigenständiges Arena-Roguelite. Sammeln, schrauben, überleben.",
+  "name": "Scrap Buddies",
+  "short_name": "Scrap Buddies",
+  "lang": "en",
+  "description": "An arena roguelite. Collect scrap, build weapons, survive the night.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

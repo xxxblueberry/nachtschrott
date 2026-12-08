@@ -1,4 +1,4 @@
-const CACHE = "nachtschrott-vehicle-v5";
+const CACHE = "nachtschrott-cg-v5";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
@@ -10,7 +10,6 @@ self.addEventListener("install", (event) =>
           "./manifest.webmanifest",
           "./icon.svg",
           "./assets/menu-workshop.webp",
-          "./assets/vehicle-bodo.png",
           "./icon-192.png",
           "./icon-512.png",
           "./licenses/pixelfx-LICENSE.txt",

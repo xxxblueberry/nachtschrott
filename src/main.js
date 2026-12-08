@@ -1,4 +1,89 @@
 // ===== t118u: Dev-Menü (nur PC, F1 oder ^/`) – Optik-Regler mit Live-Vorschau, gespeichert in localStorage =====
+const NS_SAVE = "nachtschrott-v1";
+const NS_DEV = "nachtschrott-dev-v1";
+// ===== CrazyGames-SDK v3 + Speicher-Adapter =====
+// Läuft das Spiel in einem iframe (z. B. auf CrazyGames) oder mit ?cg=1, wird das SDK geladen.
+// Speichern über SDK.data (gleiche API wie localStorage), sonst localStorage. Ohne SDK läuft alles wie bisher.
+const PLAT = {
+  sdk: null,
+  env: "none",
+  device: "",
+  inFrame: (() => {
+    try {
+      return window.top !== window.self;
+    } catch {
+      return !0;
+    }
+  })(),
+  wantSdk() {
+    const q = new URLSearchParams(location.search);
+    return this.inFrame || q.has("cg") || q.has("useLocalSdk") || /crazygames|1001juegos/i.test(location.hostname);
+  },
+  local: {
+    getItem: (k) => localStorage.getItem(k),
+    setItem: (k, v) => localStorage.setItem(k, v),
+    removeItem: (k) => localStorage.removeItem(k),
+  },
+  store: null,
+  async init() {
+    this.store = this.local;
+    if (!this.wantSdk()) return;
+    try {
+      await Promise.race([
+        new Promise((res, rej) => {
+          if (window.CrazyGames?.SDK) return res();
+          const s = document.createElement("script");
+          (s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js"), (s.onload = res), (s.onerror = rej), document.head.append(s);
+        }).then(() => window.CrazyGames.SDK.init()),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("sdk timeout")), 6000)),
+      ]);
+      const S = window.CrazyGames.SDK;
+      this.env = S.environment || "none";
+      if (this.env === "disabled" || this.env === "none") return;
+      this.sdk = S;
+      try {
+        this.device = S.user?.systemInfo?.device?.type || "";
+      } catch {}
+      const D = S.data;
+      if (D && typeof D.getItem == "function") {
+        this.store = {
+          getItem: (k) => D.getItem(k),
+          setItem: (k, v) => D.setItem(k, v),
+          removeItem: (k) => D.removeItem(k),
+        };
+        // einmalige Übernahme eines alten localStorage-Spielstands
+        try {
+          if (D.getItem(NS_SAVE) == null) {
+            const old = localStorage.getItem(NS_SAVE) || localStorage.getItem(NS_SAVE + "-backup");
+            old && D.setItem(NS_SAVE, old);
+          }
+        } catch {}
+      }
+    } catch {
+      this.sdk = null;
+    }
+  },
+  // Touch-Steuerung: SDK-Geräteinfo hat Vorrang, sonst Medienabfrage
+  isTouch() {
+    if (this.device === "mobile" || this.device === "tablet") return !0;
+    if (this.device === "desktop") return !1;
+    return typeof matchMedia == "function" && matchMedia("(pointer:coarse)").matches;
+  },
+  playing: !1,
+  setPlaying(on) {
+    if (on === this.playing) return;
+    this.playing = on;
+    try {
+      this.sdk && (on ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop());
+    } catch {}
+  },
+  loadingStop() {
+    try {
+      this.sdk?.game?.loadingStop?.();
+    } catch {}
+  },
+};
+const PLAT_READY = PLAT.init();
 const DEV_KEY = NS_DEV,
   DEV_PCT = (v) => Math.round(v * 100) + " %",
   DEV_SCHEMA = [
@@ -9,15 +94,6 @@ const DEV_KEY = NS_DEV,
       { k: "deckkraft", label: "Deckkraft", min: 0, max: 1.5, def: 0.8 },
       { k: "tempo", label: "Tempo", min: 0, max: 3, def: 0.55 },
       { k: "drift", label: "Drift & Wirbel", min: 0, max: 3, def: 0.55 },
-      { k: "waerme", label: "Farbe kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
-    ] },
-    { id: "hofFx", name: "Partikel · Hof", hint: "Sonnenstaub über dem Schrotthof", items: [
-      { k: "typ", label: "Art", opts: [["sonnenstaub", "Sonnenstaub"], ["glut", "Glut"], ["asche", "Asche"], ["aus", "Aus"]], def: "sonnenstaub" },
-      { k: "menge", label: "Menge", min: 0, max: 3, def: 1 },
-      { k: "groesse", label: "Größe", min: 0.3, max: 3, def: 1 },
-      { k: "deckkraft", label: "Deckkraft", min: 0, max: 1.5, def: 1 },
-      { k: "tempo", label: "Tempo", min: 0, max: 3, def: 1 },
-      { k: "drift", label: "Drift & Wirbel", min: 0, max: 3, def: 1 },
       { k: "waerme", label: "Farbe kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
     ] },
     { id: "licht", name: "Licht & Lampen", hint: "Glühbirnen, Lichtkegel, Fackeln", items: [
@@ -222,14 +298,14 @@ function devSave() {
 }
 function devIsPC() {
   if (typeof matchMedia != "function") return !1;
-  const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const touchOnly = PLAT.isTouch();
   return !touchOnly && !globalThis.nachtschrott?.game?.mobile && innerWidth >= 900;
 }
 function devFmt(it, x) {
   if (it.fmt === "temp") return x < 0.47 ? "kalt " + Math.round((0.5 - x) * 200) : x > 0.53 ? "warm " + Math.round((x - 0.5) * 200) : "neutral";
   return DEV_PCT(x);
 }
-const devOpen = new Set(["menuFx", "hofFx"]);
+const devOpen = new Set(["menuFx"]);
 function devPanelHTML() {
   const g = DEV_SCHEMA.map((G) => {
     const rows = G.items
@@ -245,7 +321,7 @@ function devPanelHTML() {
     const n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length;
     return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">↺</button></summary><div class="dev-body">${rows}</div></details>`;
   }).join("");
-  return `<div class="dev-head"><small>Nachtschrott / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">✕</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
+  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">✕</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
 }
 function devRender() {
   const p = document.getElementById("devmenu");
@@ -261,7 +337,7 @@ function devSet(g, k, x) {
   (DEV.v[g][k] = x), devSave(), devApply();
   if (g === "ui" && k === "menue") {
     const u = globalThis.nachtschrott?.ui;
-    u && u.screen !== "combat" && u.screen !== "hub" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
+    u && u.screen !== "combat" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
   }
 }
 function devExport() {
@@ -347,7 +423,7 @@ function devToggle(force) {
   if (show) {
     // passende Gruppe zum aktuellen Bildschirm aufklappen und zeigen (Hof → Hof-Partikel, Menüs → Menü-Partikel)
     const scr = globalThis.nachtschrott?.ui?.screen,
-      gid = scr === "hub" ? "hofFx" : scr === "home" ? "menuFx" : "";
+      gid = scr === "home" ? "menuFx" : "";
     p.querySelectorAll(".dev-group").forEach((d) => d.classList.toggle("dev-here", d.dataset.devGroup === gid));
     const d = gid && p.querySelector(`[data-dev-group="${gid}"]`);
     d && ((d.open = !0), devOpen.add(gid), d.scrollIntoView({ block: "start" }));
@@ -1072,93 +1148,6 @@ function PA(e, A, g, B, E, o) {
   }
   return !1;
 }
-const WA = 300,
-  wA = 32,
-  YA = { x0: 0, y0: 0, x1: 1672, y1: 941 },
-  Rg = { x: 831, y: 582 },
-  FB = [[33, 596], [131, 585], [248, 562], [451, 559], [525, 559], [528, 392], [564, 342], [660, 329], [999, 327], [1208, 334], [1210, 525], [1319, 559], [1528, 617], [1591, 630], [1591, 682], [1437, 700], [904, 700], [904, 941], [764, 941], [764, 700], [392, 700], [196, 682], [33, 656]],
-  yA = [
-    {
-      id: "werkstatt",
-      name: "Werkstatt",
-      verb: "Talentbaum öffnen",
-      x: 346,
-      y: 589,
-      r: 95,
-      exit: { x: 346, y: 611 },
-      mark: { x: 346, y: 595 },
-    },
-    {
-      id: "unterkunft",
-      name: "Unterkunft",
-      verb: "Held wählen",
-      x: 1343,
-      y: 581,
-      r: 95,
-      exit: { x: 1343, y: 603 },
-      mark: { x: 1343, y: 587 },
-    },
-    {
-      id: "tor",
-      name: "Die Brücke",
-      verb: "Raus in die Nacht",
-      x: 826,
-      y: 800,
-      r: 110,
-      exit: { x: 826, y: 660 },
-      walkIn: { x0: 700, y0: 884, x1: 970, y1: 941 },
-    },
-  ],
-  $B = [
-    { x: 183, y: 76 },
-    { x: 1326, y: 76 },
-  ];
-function fg(e, A, g, B = 0) {
-  return A > e.x0 - B && A < e.x1 + B && g > e.y0 - B && g < e.y1 + B;
-}
-function _B(e, A, g) {
-  let B = !1;
-  for (let E = 0, o = g.length - 1; E < g.length; o = E++) {
-    const [i, I] = g[E],
-      [C, Q] = g[o];
-    I > A != Q > A && e < ((C - i) * (A - I)) / (Q - I) + i && (B = !B);
-  }
-  return B;
-}
-function gg(e, A, g = 16) {
-  const B = A + wA,
-    E = g * 0.5;
-  for (const [o, i] of [
-    [0, 0],
-    [g, 0],
-    [-g, 0],
-    [0, E],
-    [0, -E],
-    [g * 0.7, E * 0.7],
-    [-g * 0.7, E * 0.7],
-    [g * 0.7, -E * 0.7],
-    [-g * 0.7, -E * 0.7],
-  ])
-    if (!_B(e + o, B + i, FB)) return !0;
-  for (const [o, i, I, C] of hofBlock) if (((e - o) / (I + E)) ** 2 + ((B - i) / (C + E * 0.5)) ** 2 < 1) return !0;
-  return !1;
-}
-function zg(e, A, g, B = 16) {
-  gg(e.x + A, e.y, B) || (e.x += A), gg(e.x, e.y + g, B) || (e.y += g);
-}
-function Zg(e, A) {
-  const g = A + wA;
-  let B,
-    E = 1 / 0;
-  for (const o of yA) {
-    const i = Math.hypot(e - o.x, g - o.y);
-    i < o.r && i < E && ((E = i), (B = o));
-  }
-  return B;
-}
-function wg(e) {
-  return yA.find((A) => A.id === e);
-}
 const xA = 78;
 let MA;
 const Kg = { layers: 0, holes: 0 };
@@ -1736,8 +1725,8 @@ const $A = [
     armor: "Rüstung",
     pickup: "Sammelradius",
     regen: "Regeneration / Sek.",
-    lifesteal: "Lebensraub",
-    bleed: "Blutung",
+    lifesteal: "Lebensklau",
+    bleed: "Kratzer",
     burn: "Brandschaden",
     chain: "Blitzsprünge",
     bounce: "Abpraller",
@@ -1785,7 +1774,7 @@ const $A = [
     },
     {
       id: "coffee",
-      name: "Grabkaffee",
+      name: "Nachtkaffee",
       desc: "+18 % Angriffstempo",
       color: "#ddb994",
       price: 25,
@@ -1849,7 +1838,7 @@ const $A = [
     {
       id: "fang",
       name: "Vampirzahn",
-      desc: "+6 % Lebensraub",
+      desc: "+6 % Lebensklau",
       color: "#ff96af",
       price: 30,
       stats: { lifesteal: 0.06 },
@@ -1858,7 +1847,7 @@ const $A = [
     {
       id: "wire",
       name: "Stacheldraht",
-      desc: "+4 Blutung, stapelt bis 5",
+      desc: "+4 Kratzer, stapelt bis 5",
       color: "#f6a6a6",
       price: 26,
       stats: { bleed: 4 },
@@ -1992,11 +1981,11 @@ const $A = [
       id: "zombie",
       name: "Moderich",
       title: "Der Unverwüstliche",
-      desc: "Totgesagte überleben länger. Gift, Regeneration und Lebensraub halten ihn im Rennen.",
+      desc: "Zäher, als er aussieht. Gift, Heilung und Lebensklau halten ihn im Spiel.",
       color: "#c6c9a2",
       stats: { hp: 10, lifesteal: 0.06, regen: 1.1, speed: -0.04, damage: -0.08, poison: 0.2 },
       weapon: "poison",
-      perk: "+10 Leben · +1,1 Regeneration · +6 % Lebensraub · +20 % Gift · −4 % Tempo · −8 % Schaden",
+      perk: "+10 Leben · +1,1 Regeneration · +6 % Lebensklau · +20 % Gift · −4 % Tempo · −8 % Schaden",
     },
     {
       id: "bandit",
@@ -2132,7 +2121,7 @@ const $A = [
     {
       id: "leech",
       name: "Nachtzahn",
-      desc: "Lebensraub",
+      desc: "Lebensklau",
       stat: "lifesteal",
       value: 0.015,
       cost: 3,
@@ -2227,20 +2216,19 @@ const $A = [
     { stat: "speed", amount: 0.08, name: "Schnelle Sohlen", benefits: "Bewegung & Ausweichen" },
     { stat: "pickup", amount: 45, name: "Alles meins", benefits: "Erfahrung & Schrott" },
     { stat: "lifesteal", amount: 0.04, name: "Durstige Klinge", benefits: "Direkte Treffer aller Waffen" },
-    { stat: "bleed", amount: 3, name: "Offene Wunde", benefits: "Projektile & Kreissäge" },
+    { stat: "bleed", amount: 3, name: "Fieser Kratzer", benefits: "Projektile & Kreissäge" },
     { stat: "chain", amount: 1, name: "Übersprung", benefits: "Wetterstab" },
     { stat: "engineering", amount: 0.25, name: "Meisterstück", benefits: "Schraubenknecht" },
     { stat: "economy", amount: 7, name: "Schrottdividende", benefits: "Ernte nach jeder Welle" },
   ],
   Lo =
-    "Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensraub nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Blutung: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensraub, keine Krits und keine Blutung aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.";
-if (NS_VEHICLE) j.unshift({id:"pistol",name:"Montagepistole",tag:"Anbau · Einzelschuss",desc:"Eine einfache Pistole auf einer drehbaren Halterung. Feuert automatisch; mit Q manuell zielen. Doppelte Käufe verbessern die Waffe bis Stufe VI.",damage:18,cooldown:.55,range:450,color:"#e4bf83",price:26,kind:"bullet"});
+    "Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.";
 j.push(
   {
     id: "poison",
-    name: "Seuchenspritze",
+    name: "Schleimspritze",
     tag: "Gift · Infektion",
-    desc: "Giftspritzen infizieren Ziele für 4 Sek. Beim Tod springt die Infektion auf zwei Nachbarn über. Maximal zwei Generationen.",
+    desc: "Giftspritzen infizieren Ziele für 4 Sek. Fällt ein Gegner, springt der Schleim auf zwei Nachbarn über. Maximal zwei Generationen.",
     damage: 8,
     cooldown: 0.65,
     range: 410,
@@ -2385,7 +2373,7 @@ _.push(
     color: "#b2e37c",
     price: 26,
     stats: { poison: 0.35 },
-    benefits: "Seuchenspritze & Infektionsketten",
+    benefits: "Schleimspritze & Ansteckungsketten",
   },
   {
     id: "moth",
@@ -2398,7 +2386,7 @@ _.push(
   },
 );
 Wg.push(
-  { stat: "poison", amount: 0.3, name: "Ansteckend gut", benefits: "Seuchenspritze & Infektionen" },
+  { stat: "poison", amount: 0.3, name: "Ansteckend gut", benefits: "Schleimspritze & Ansteckungen" },
   { stat: "dash", amount: 0.25, name: "Durch die Lücke", benefits: "25 % schnellere Sprint-Aufladung" },
   {
     stat: "ability",
@@ -2407,17 +2395,6 @@ Wg.push(
     benefits: "Mehr Kraft & kürzere Abklingzeit deiner aktiven Fähigkeit",
   },
 );
-if (NS_VEHICLE) {
-  const core = _.find(i => i.id === "core");
-  Object.assign(core, {name:"Turbolader",desc:"+25 % Turbokraft: längere Überlastung und kürzere Abklingzeit",benefits:"Überlastung · maximal 5 Sek., mindestens 6 Sek. Abklingzeit"});
-  const phase = _.find(i => i.id === "phase");
-  Object.assign(phase,{name:"Boost-Tank",desc:"+1 Boostladung (max. 3), +20 % Boost-Aufladung",benefits:"Fahrzeugboost"});
-  for (const option of Wg) {
-    if (option.stat === "speed") option.name = "Getriebe-Tuning";
-    if (option.stat === "hp") option.name = "Verstärkter Rahmen";
-    if (option.stat === "ability") {option.name="Turbo-Tuning";option.benefits="Längere Überlastung und kürzere Abklingzeit";}
-  }
-}
 z.push(
   { id: "furnace", name: "Ofenherz", color: "#ed9b6c", hp: 7900, speed: 22, radius: 86, damage: 24, xp: 100 },
   {
@@ -2508,8 +2485,8 @@ const IA = [
       power: 4,
     },
     {
-      name: "Seuchenwoge",
-      desc: "Eine Giftwelle rollt 340 weit: starkes Gift auf allen Getroffenen, danach 5 Sek. Seuchenfeld. Jeder vergiftete Gegner heilt Moderich.",
+      name: "Schleimwoge",
+      desc: "Eine Giftwelle rollt 340 weit: starkes Gift auf allen Getroffenen, danach 5 Sek. Schleimfeld. Jeder vergiftete Gegner heilt Moderich.",
       cooldown: 17,
       color: "#b9d36a",
       power: 3.4,
@@ -4039,7 +4016,9 @@ const qB = () => ({
       uiTheme: "a",
       uiScale: "auto",
       overscan: 0,
+      lang: "en",
     },
+    stars: {},
     history: [],
     seen: [],
     bestWave: 0,
@@ -4071,6 +4050,8 @@ function Ug(e) {
     (g.settings.overscan = typeof B.overscan == "number" && Number.isFinite(B.overscan) ? V(Math.round(B.overscan * 100) / 100, 0, 0.1) : 0);
   for (const Q of ["numbers", "manual", "reducedMotion", "dangerContrast", "muteUnfocused"])
     typeof B[Q] == "boolean" && (g.settings[Q] = B[Q]);
+  // Sprache: neue Spielstände Englisch; ältere Spielstände ohne Sprachwahl bleiben Deutsch
+  g.settings.lang = B.lang === "de" || B.lang === "en" ? B.lang : A.stars === void 0 && (Array.isArray(A.history) && A.history.length) ? "de" : "en";
   (g.points = N(A.points, 3)), (g.kills = N(A.kills)), (g.bestWave = N(A.bestWave, 0, 0, 1e4));
   const E = tA(A.talents);
   for (const Q of b) N(E[Q.id], 0, 0, Q.max) && (g.talents[Q.id] = N(E[Q.id], 0, 0, Q.max));
@@ -4120,6 +4101,7 @@ function Ug(e) {
             map: lg(a.map, 60),
           };
         }));
+  UNL.parse(A, g);
   const C = tA(A.checkpoint);
   if (
     C.version === 1 &&
@@ -4209,13 +4191,13 @@ class JA {
   error = "";
   constructor() {
     try {
-      const A = localStorage.getItem(NS_SAVE);
+      const A = PLAT.store.getItem(NS_SAVE);
       if (A)
         try {
           this.data = JA.parse(A);
           return;
         } catch {}
-      const g = localStorage.getItem((NS_SAVE + "-backup"));
+      const g = PLAT.store.getItem(NS_SAVE + "-backup");
       if (g)
         try {
           (this.data = JA.parse(g)),
@@ -4238,13 +4220,13 @@ class JA {
   }
   write() {
     try {
-      const A = localStorage.getItem(NS_SAVE);
+      const A = PLAT.store.getItem(NS_SAVE);
       if (A)
         try {
           const g = JA.parse(A);
-          localStorage.setItem((NS_SAVE + "-backup"), JSON.stringify(g));
+          PLAT.store.setItem(NS_SAVE + "-backup", JSON.stringify(g));
         } catch {}
-      localStorage.setItem(NS_SAVE, JSON.stringify(Ug(this.data))), (this.error = "");
+      PLAT.store.setItem(NS_SAVE, JSON.stringify(Ug(this.data))), (this.error = "");
     } catch {
       this.error =
         "Speicher ist voll oder gesperrt. Fortschritt bleibt in dieser Sitzung. Bitte Sicherung exportieren.";
@@ -5560,125 +5542,6 @@ function Yg(e, A) {
 function $g(e) {
   return 1 + Math.floor(((((e / (Math.PI * 2)) % 1) + 1) % 1) * 8);
 }
-const ng = [
-    "player",
-    "stats",
-    "runTalents",
-    "bonus",
-    "items",
-    "weapons",
-    "character",
-    "startWeapon",
-    "money",
-    "xp",
-    "xpNeed",
-    "level",
-    "pendingLevels",
-    "dashTime",
-    "dashCharges",
-    "dashRecharge",
-    "dashX",
-    "dashY",
-    "dashDur",
-    "dashLand",
-    "ghostTimer",
-    "abilityCd",
-    "abilityFlash",
-    "overdrive",
-    "input",
-    "companions",
-    "turrets",
-    "levelOptions",
-    "shopOffers",
-    "rerolls",
-    "mutationWeapon",
-    "mutationOptions",
-    "combo",
-    "pickupAt",
-    "pendingShowcase",
-  ],
-  _g = (e) => Object.fromEntries(ng.map((A) => [A, e[A]]));
-class ci {
-  constructor(A, g) {
-    (this.game = A), (this.actors = g), this.load(0);
-  }
-  game;
-  actors;
-  current = 0;
-  intermission = !1;
-  advancing = !1;
-  ready = [!1, !1];
-  revive = [0, 0];
-  save() {
-    const A = this.actors[this.current];
-    for (const g of ng) A[g] = this.game[g];
-  }
-  load(A) {
-    const g = this.game,
-      B = this.actors[A];
-    for (const E of ng) g[E] = B[E];
-    this.current = A;
-  }
-  activate(A) {
-    A !== this.current && (this.save(), this.load(A));
-  }
-  with(A, g) {
-    const B = this.current;
-    this.activate(A);
-    try {
-      return g();
-    } finally {
-      this.activate(B);
-    }
-  }
-  snapshot() {
-    return this.save(), this.actors;
-  }
-  nearest(A) {
-    let g = 1 / 0,
-      B = 0;
-    for (let E = 0; E < 2; E++) {
-      const o = this.actors[E];
-      if (o.player.hp <= 0) continue;
-      const i = (o.player.x - A.x) ** 2 + (o.player.y - A.y) ** 2;
-      i < g && ((g = i), (B = E));
-    }
-    return B;
-  }
-  tickRevive(A) {
-    this.save();
-    for (let g = 0; g < 2; g++) {
-      const B = this.actors[g],
-        E = this.actors[1 - g];
-      if (B.player.hp > 0) {
-        this.revive[g] = 0;
-        continue;
-      }
-      E.player.hp > 0 && H(B.player, E.player) < 78
-        ? (this.revive[g] += A)
-        : (this.revive[g] = Math.max(0, this.revive[g] - A * 2)),
-        this.revive[g] >= 3 &&
-          ((B.player.hp = B.stats.hp * 0.4),
-          (B.player.invuln = 2),
-          (this.revive[g] = 0),
-          this.game.audio.sound("level", 1.25),
-          this.game.onToast(`Spieler ${g + 1} ist wieder auf den Beinen!`),
-          this.game.particle(B.player.x, B.player.y, "#f5d18b", 18, 1));
-    }
-    this.actors.every((g) => g.player.hp <= 0) && this.game.finish(!1);
-  }
-  beginShop() {
-    (this.intermission = !0), (this.ready = [!1, !1]), this.activate(0), this.game.setPhase("shop");
-  }
-  advanceShop() {
-    if (!this.intermission || this.advancing) return !1;
-    this.save(), (this.ready[this.current] = !0);
-    const A = this.ready.findIndex((g) => !g);
-    return A >= 0
-      ? (this.activate(A), this.game.setPhase("shop"), !0)
-      : ((this.intermission = !1), this.activate(0), !1);
-  }
-}
 const AB = {
     pistol: { length: 40, longest: 100, muzzleX: 49, muzzleY: -13 },
     shotgun: { length: 47, longest: 100, muzzleX: 49, muzzleY: -10 },
@@ -6284,7 +6147,7 @@ const $ = [
     },
     {
       id: "laternenhand",
-      name: "Grablicht",
+      name: "Irrlicht",
       desc: "Eine Laterne auf knochigen Fingern. Kriecht heran und greift mit weit gespreizten Fingern zu.",
       base: 0,
       unlock: 3,
@@ -6750,7 +6613,7 @@ const Dg = (e) => Si(e, 9) - 4,
       scrapPerWave: 8,
       xpBase: 16,
       xpPerWave: 10,
-      name: "Albtraum",
+      name: "Experte",
       subtitle: "Für Builds, die die Nacht bezwingen.",
       color: "#e0624a",
       hp: 1.65,
@@ -6777,8 +6640,7 @@ function Di(e, A) {
 }
 const pi = [0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 2, 1],
   iB = (e) => ((e.foe ?? -1) >= 0 ? $[e.foe].mat : (pi[e.type] ?? 0)),
-  CB = ["flesh", "metal", "stone"],
-  XA = { x: 760, y: 470 };
+  CB = ["flesh", "metal", "stone"];
 class mi {
   constructor(A, g) {
     (this.save = A),
@@ -6789,7 +6651,6 @@ class mi {
   save;
   audio;
   phase = "menu";
-  coop;
   blades = new DA(
     () => ({
       active: !1,
@@ -7023,15 +6884,8 @@ class mi {
   god = !1;
   testRun = !1;
   input = { x: 0, y: 0, aimX: 1, aimY: 0, aimActive: !1 };
-  hubNear;
-  hubReturn = 0;
-  hubGuard = 0;
-  hubWelcome = "";
-  hubPaused = !1;
-  hubPartner;
-  onHubStation = (A) => {};
   get actorIndex() {
-    return this.coop?.current ?? 0;
+    return 0;
   }
   pan(A) {
     return V((A - this.player.x) / 520, -1, 1);
@@ -7078,47 +6932,25 @@ class mi {
       });
   }
   withActor(A, g) {
-    return this.coop ? this.coop.with(A, g) : g();
+    return g();
   }
   forActors(A, g = !1) {
-    if (!this.coop) {
-      A();
-      return;
-    }
-    for (let B = 0; B < 2; B++) (g || this.coop.actors[B].player.hp > 0) && this.withActor(B, A);
+    A();
   }
   nearestActor(A) {
-    return this.coop?.nearest(A) ?? 0;
+    return 0;
   }
   actorPlayer(A) {
-    return this.coop?.actors[A].player ?? this.player;
+    return this.player;
   }
   hurtActor(A, g, sx, sy) {
     this.withActor(A, () => this.hurt(g, sx, sy));
   }
   get allTurrets() {
-    return this.coop ? (this.coop.save(), this.coop.actors.flatMap((A) => A.turrets)) : this.turrets;
+    return this.turrets;
   }
   get allCompanions() {
-    return this.coop ? (this.coop.save(), this.coop.actors.flatMap((A) => A.companions)) : this.companions;
-  }
-  startCoop(A, g = ["nailer", "saw"]) {
-    g = g.map((o, i) => (j.some((w) => w.id === o) ? o : J[A[i]]?.weapon || "saw"));
-    (this.coop = void 0), g.forEach((o) => this.discover(o)), this.start(A[0], g[0]);
-    const B = _g(this);
-    this.start(A[1], g[1]);
-    const E = _g(this);
-    (B.input = { ...B.input, aimActive: !1 }),
-      (E.input = { ...E.input, aimActive: !1 }),
-      (B.player.hp = B.stats.hp),
-      (this.coop = new ci(this, [B, E])),
-      (B.player.x = -95),
-      (E.player.x = 95),
-      (this.difficulty = this.runDifficulty =
-        Math.min(this.runDifficulty, this.maxDifficulty(A[0]), this.maxDifficulty(A[1]))),
-      delete this.save.data.checkpoint,
-      this.save.write(),
-      this.setPhase("combat");
+    return this.companions;
   }
   weaponRange(A) {
     return A.id === "axe"
@@ -7143,14 +6975,8 @@ class mi {
   mothCount(A) {
     return [2, 3, 4, 6, 7, 8][Math.max(0, Math.min(5, A.tier - 1))];
   }
-  enterHub(A = {}) {
-    if (this.coop) {
-      const E = this.coop.snapshot().map((o) => o.character);
-      this.coop.activate(0), (this.character = E[0]), (this.hubPartner = this.makePartner(E[1], 0, 0, !1));
-    }
-    A.partner !== void 0 && (this.hubPartner = this.makePartner(A.partner, 0, 0, !0)),
-      (this.eventWave = 0), (this.storm = null),
-      (this.coop = void 0),
+  resetToMenu() {
+    (this.eventWave = 0), (this.storm = null),
       this.blades.clear(),
       this.enemies.clear(),
       this.projectiles.clear(),
@@ -7164,134 +6990,8 @@ class mi {
       (this.shake = 0),
       (this.pulse = 0),
       (this.showcase = void 0),
-      (this.character = Math.max(0, Math.min(J.length - 1, Math.floor(this.character) || 0)));
-    const g = A.at ? wg(A.at).exit : Rg,
-      B = this.player;
-    if (
-      ((B.x = g.x),
-      (B.y = g.y - wA),
-      (B.vx = B.vy = 0),
-      (B.face = 1),
-      (B.walk = 0),
-      (B.moveBlend = 0),
-      (B.flash = 0),
-      (B.invuln = 0),
-      (B.hp = Math.max(1, this.stats?.hp ?? 65)),
-      this.hubPartner)
-    ) {
-      const E = this.hubPartner;
-      E.hero === this.character && (E.hero = this.randomPartnerHero()),
-        (E.x = g.x + (g.x > 1300 ? -58 : 58)),
-        (E.y = g.y - wA),
-        gg(E.x, E.y) && (E.x = g.x),
-        (E.vx = E.vy = 0),
-        (E.input.x = E.input.y = 0);
-    }
-    (this.hubNear = void 0),
-      (this.hubGuard = 0.6),
-      (this.hubReturn = A.fromRun ? 3.2 : A.at ? 0 : 2.4),
-      (this.hubWelcome = A.fromRun ? "Zurück im Hof" : A.at ? "" : "Der Hof"),
-      this.setPhase("hub");
-  }
-  updateHub(A) {
-    const g = this.player;
-    if (this.hubPaused) {
-      (g.vx = g.vy = 0), (g.moveBlend = 0);
-      return;
-    }
-    (this.hubReturn = Math.max(0, this.hubReturn - A)), (this.hubGuard = Math.max(0, this.hubGuard - A));
-    const B = g.x,
-      E = g.y;
-    zg(g, this.input.x * WA * A, this.input.y * WA * A);
-    const o = Math.hypot(g.x - B, g.y - E);
-    (g.vx = A > 0 ? (g.x - B) / A : 0),
-      (g.vy = A > 0 ? (g.y - E) / A : 0),
-      (g.face = rg(this.input.x * WA, g.face)),
-      (g.walk = Yg(g.walk, o)),
-      (g.moveBlend += ((o > 0.01 ? 1 : 0) - g.moveBlend) * Math.min(1, A * 22)),
-      g.moveBlend < 0.01 && (g.moveBlend = 0),
-      g.moveBlend > 0.99 && (g.moveBlend = 1);
-    const i = this.hubPartner;
-    if (i) {
-      i.spawn = Math.max(0, i.spawn - A);
-      const t = i.x,
-        h = i.y;
-      i.spawn < 0.35 && zg(i, i.input.x * WA * A, i.input.y * WA * A);
-      const s = Math.hypot(i.x - t, i.y - h);
-      (i.vx = A > 0 ? (i.x - t) / A : 0),
-        (i.vy = A > 0 ? (i.y - h) / A : 0),
-        (i.face = rg(i.input.x * WA, i.face)),
-        (i.walk = Yg(i.walk, s)),
-        (i.moveBlend += ((s > 0.01 ? 1 : 0) - i.moveBlend) * Math.min(1, A * 22)),
-        i.moveBlend < 0.01 && (i.moveBlend = 0),
-        i.moveBlend > 0.99 && (i.moveBlend = 1);
-    }
-    const I = Zg(g.x, g.y),
-      C = i && !i.spawn ? Zg(i.x, i.y) : void 0,
-      Q = (I ?? C)?.id;
-    Q !== this.hubNear && ((this.hubNear = Q), this.onChange());
-    const a = wg("tor").walkIn;
-    !this.hubGuard && this.input.y > 0.2 && fg(a, g.x, g.y + wA)
-      ? this.hubInteract("tor")
-      : i && !this.hubGuard && i.input.y > 0.2 && fg(a, i.x, i.y + wA) && this.hubInteract("tor");
-  }
-  randomPartnerHero() {
-    const A = J.map((g, B) => B).filter((g) => g !== this.character);
-    return A[Math.floor(Math.random() * A.length)];
-  }
-  makePartner(A, g, B, E) {
-    return {
-      hero: A,
-      x: g,
-      y: B,
-      vx: 0,
-      vy: 0,
-      face: -1,
-      walk: 0,
-      moveBlend: 0,
-      spawn: E ? 0.9 : 0,
-      input: { x: 0, y: 0 },
-    };
-  }
-  hubJoin(A) {
-    if (this.phase !== "hub" || this.hubPartner) return !1;
-    const g = this.player,
-      B = A !== void 0 && A !== this.character ? A : this.randomPartnerHero(),
-      E = this.makePartner(B, g.x, g.y, !0);
-    for (const [o, i] of [
-      [62, 0],
-      [-62, 0],
-      [0, 44],
-      [0, -44],
-      [90, 30],
-      [-90, 30],
-      [40, 40],
-      [-40, -40],
-    ])
-      if (!gg(g.x + o, g.y + i)) {
-        (E.x = g.x + o), (E.y = g.y + i);
-        break;
-      }
-    return (
-      (E.face = E.x > g.x ? -1 : 1),
-      (this.hubPartner = E),
-      this.audio.sound("level", 1.15),
-      this.onToast(`Spieler 2 ist da: ${J[B].name}`),
-      this.onChange(),
-      !0
-    );
-  }
-  hubLeave() {
-    this.hubPartner && ((this.hubPartner = void 0), this.onChange());
-  }
-  hubInteract(A = this.hubNear) {
-    return this.phase !== "hub" || !A || this.hubGuard > 0
-      ? !1
-      : ((this.hubGuard = 0.5),
-        (this.input.x = this.input.y = 0),
-        this.audio.sound("click", 0.9),
-        this.onHubStation(A),
-        !0);
+      (this.character = Math.max(0, Math.min(J.length - 1, Math.floor(this.character) || 0))),
+      this.setPhase("menu");
   }
   setPhase(A) {
     A !== "combat" && A !== "pause" && ((this.clearHold = 0), (this.clearHoldDone = null));
@@ -7299,7 +6999,6 @@ class mi {
   }
   recalc() {
     this.stats = bg(this.character, { ...this.save.data, talents: this.runTalents });
-    if (NS_VEHICLE) this.stats.hp += 20;
     for (const [A, g] of Object.entries(this.bonus)) this.stats[A] += g;
     for (const [A, g] of Object.entries(this.items)) {
       const B = _.find((E) => E.id === A);
@@ -7356,7 +7055,7 @@ class mi {
   get enemyLimit() {
     if (this.bossWave) return 14;
     const base = Math.min(170, 30 + this.wave * 7 + this.runDifficulty * 15);
-    return Math.round(base * (this.coop ? 1.3 : 1) * (this.storm ? 0.65 : 1));
+    return Math.round(base * (this.storm ? 0.65 : 1));
   }
   get spawnPressure() {
     // Seven seconds of pressure, then two seconds of reduced reinforcements.
@@ -7380,9 +7079,9 @@ class mi {
     if (!this.stormDone && !this.storm && this.waveTime >= 10) {
       // Anchor to a reachable player position. Co-op receives a larger shared refuge.
       const center = { x: this.player.x, y: this.player.y };
-      const actors = this.coop ? this.coop.actors.map(a => a.player).filter(p => p.hp > 0) : [this.player];
+      const actors = [this.player];
       const spread = Math.max(0, ...actors.map(p => Math.hypot(p.x - center.x, p.y - center.y)));
-      const end = Math.max(this.coop ? 360 : 290, spread + 80);
+      const end = Math.max(290, spread + 80);
       this.storm = { ...center, age: 0, tick: 1, start: Math.max(750, end + 350), end, r: Math.max(750, end + 350) };
       this.stormDone = true;
       this.audio.sound("boss_warn", 0.7, 0.7);
@@ -7426,11 +7125,9 @@ class mi {
   }
   bossLevelScale() {
     const levels = [this.level];
-    if (this.coop) this.forActors(() => levels.push(this.level));
     return V(Math.sqrt(Math.max(1, ...levels) / 20), 0.85, 2.5);
   }
   heal(A) {
-    if (this.coop && this.player.hp <= 0) return 0;
     const g = this.player.hp;
     return (
       (this.player.hp = Math.min(this.stats.hp, this.player.hp + Math.max(0, A) * this.rules.healing)),
@@ -7438,10 +7135,10 @@ class mi {
     );
   }
   start(A = this.character, g = this.startWeapon, B = this.difficulty) {
-    if (NS_VEHICLE) { A = 0; g = "pistol"; this.vehicleTracks = []; }
     this.eventWave = 0; this.storm = null;
-    (this.coop = void 0),
-      this.blades.clear(),
+    (this.runStars = 0), (this.newUnlocks = []);
+
+    this.blades.clear(),
       (this.runTalents = { ...this.save.data.talents }),
       (A = V(Math.floor(Number.isFinite(A) ? A : 0), 0, J.length - 1)),
       (this.character = A),
@@ -7587,23 +7284,6 @@ class mi {
             break;
         }
     }
-    if (this.coop && !E) {
-      const U = A >= 8 ? 420 : g === void 0 ? 340 : 180;
-      if (this.coop.actors.some((M) => M.player.hp > 0 && Math.hypot(M.player.x - a, M.player.y - t) < U)) {
-        let M = -1;
-        for (let r = 0; r < 24; r++) {
-          const Y = r * 2.399963,
-            c = V(Math.cos(Y) * ARX * 0.97, -ARX, ARX),
-            R = V(this.yMid + Math.sin(Y) * ARY * 0.95, this.yMid - ARY, this.yMid + ARY),
-            G = Math.min(
-              ...this.coop.actors
-                .filter((n) => n.player.hp > 0)
-                .map((n) => Math.hypot(n.player.x - c, n.player.y - R)),
-            );
-          G > M && ((M = G), (a = c), (t = R));
-        }
-      }
-    }
     this.maxEnemyRadius = Math.max(this.maxEnemyRadius, Q.radius);
     const h = 1 + Math.max(0, this.wave - 1) * 0.14 * (DV("balance", "lpwelle") ?? 1.35),
       dw = 0.045 * (DV("balance", "schadenwelle") ?? 1.35);
@@ -7670,7 +7350,7 @@ class mi {
     A === 7 && ((i.hp = i.maxHp *= DV("balance", "elitelp") ?? 1.9), (i.damage *= DV("balance", "eliteschaden") ?? 1.5));
     return (
       A >= 8 &&
-        ((i.hp = i.maxHp = Q.hp * (1 + Math.max(0, this.wave - 20) * 0.2) * this.rules.bossHp * (DV("balance", "bosslp") ?? 2.4) * (this.coop ? 1.65 : 1) * this.bossLevelScale()),
+        ((i.hp = i.maxHp = Q.hp * (1 + Math.max(0, this.wave - 20) * 0.2) * this.rules.bossHp * (DV("balance", "bosslp") ?? 2.4) * this.bossLevelScale()),
         (i.damage *= (DV("balance", "bossschaden") ?? 1.5) * V(Math.sqrt(this.bossLevelScale()), 0.95, 1.35)),
         (i.cd = 2),
         (i.spawn = i.spawnMax = E ? 0 : 1.8)),
@@ -8187,7 +7867,6 @@ class mi {
     return 2.2 / (1 + this.stats.dash);
   }
   get abilityCooldown() {
-    if (NS_VEHICLE) return Math.max(6, 12 / Math.sqrt(this.stats.ability));
     return CA[this.character].cooldown / Math.sqrt(this.stats.ability);
   }
   dash() {
@@ -8198,7 +7877,7 @@ class mi {
     this.player.dashBuf = 0;
     let A = this.input.x,
       g = this.input.y;
-    Math.hypot(A, g) < 0.1 && ((A = NS_VEHICLE ? Math.cos(this.player.driveAngle ?? -Math.PI/2) : this.player.face || 1), (g = NS_VEHICLE ? Math.sin(this.player.driveAngle ?? -Math.PI/2) : 0));
+    Math.hypot(A, g) < 0.1 && ((A = this.player.face || 1), (g = 0));
     const B = Math.max(0.01, Math.hypot(A, g));
     return (
       (this.dashX = A / B),
@@ -8210,12 +7889,11 @@ class mi {
       (this.player.invuln = Math.max(this.player.invuln, 0.24)),
       this.dashRecharge <= 0 && (this.dashRecharge = this.dashCooldown),
       this.audio.sound("dash_" + this.character),
-      !NS_VEHICLE && Ui(this.fx, this.character, this.dashCtx()),
+      Ui(this.fx, this.character, this.dashCtx()),
       !0
     );
   }
   finishDash() {
-    if (NS_VEHICLE) { this.dashLand = 0; return; }
     this.dashLand = 1;
     const A = this.player;
     if ((Yi(this.fx, this.character, this.dashCtx()), this.character === 0 || this.character === 2)) {
@@ -8232,11 +7910,6 @@ class mi {
     }
   }
   ability() {
-    if (NS_VEHICLE) {
-      if (this.phase !== "combat" || this.player.hp <= 0 || this.abilityCd > 0) return false;
-      this.overdrive = Math.min(5, 3 * Math.sqrt(this.stats.ability)); this.abilityCd = this.abilityCooldown; this.abilityFlash = .5;
-      this.audio.sound("dash_0", .8); return true;
-    }
     return this.phase !== "combat" || this.player.hp <= 0 || this.abilityCd > 0
       ? !1
       : ((this.abilityCd = this.abilityCooldown),
@@ -8246,7 +7919,6 @@ class mi {
         !0);
   }
   weaponSlot(A, g = 0) {
-    if (NS_VEHICLE) return vehicleSlot(this, A);
     const B = this.weapons.filter((C) => C.id !== "turret" && C.id !== "summon"),
       E = Math.max(0, B.indexOf(A)),
       o = Math.max(1, B.length),
@@ -8316,7 +7988,7 @@ class mi {
     g.fresh.length && (this.shake = Math.max(this.shake, 3));
     const B = g.y - 660,
       E = g.y + 660;
-    for (const I of this.coop ? this.coop.actors.map((C) => C.player) : [this.player])
+    for (const I of [this.player])
       I.y < B && (I.y = B), I.y > E && (I.y = E);
     const o = g.y - 640,
       i = g.y + 640;
@@ -8963,7 +8635,7 @@ class mi {
           (this.dashCharges++,
           (this.dashRecharge = this.dashCharges < this.dashMax ? this.dashCooldown : 0)));
     const E = this.zones.some((Q) => Q.chill && Q.delay <= 0 && H(Q, this.player) < Q.r),
-      o = (NS_VEHICLE ? 310 * (this.overdrive > 0 ? 1.2 : 1) : 335) * (DV("tempo", "spieler") ?? 1) * this.stats.speed * (E ? 0.75 : 1);
+      o = 335 * (DV("tempo", "spieler") ?? 1) * this.stats.speed * (E ? 0.75 : 1);
     if (
       ((g.vx = this.input.x * o + (g.pullX || 0) + (g.recoilX || 0)),
       (g.vy = this.input.y * o + (g.pullY || 0) + (g.recoilY || 0)),
@@ -8975,31 +8647,21 @@ class mi {
     ) {
       (g.vx = this.dashX * 1050), (g.vy = this.dashY * 1050);
       const Q = this.dashStyle;
-      !NS_VEHICLE && ri(this.fx, this.character, this.dashCtx(A), 1 - this.dashTime / this.dashDur),
+      ri(this.fx, this.character, this.dashCtx(A), 1 - this.dashTime / this.dashDur),
         (this.ghostTimer -= A),
-        !NS_VEHICLE && Q.ghost &&
+        Q.ghost &&
           this.ghostTimer <= 0 &&
           ((this.ghostTimer = Q.ghostEvery), this.pushGhost(Q.ghostAlpha, Q.ghost));
     } else B && this.finishDash();
     // Saft: gepufferter Dash feuert, sobald der laufende vorbei ist und eine Ladung bereitsteht
-    if (NS_VEHICLE) vehicleMotion(this, A);
     g.dashBuf > 0 && ((g.dashBuf -= A), this.dashTime <= 0 && this.dashCharges > 0 && this.dash());
     const i = g.x,
       I = g.y;
-    if (
-      ((g.face = rg(g.vx, g.face)),
+    (g.face = rg(g.vx, g.face)),
       (this.climbState.active
         ? ((g.x = V(g.x + g.vx * A, -this.climbHalf(940), this.climbHalf(940))), (g.y = V(g.y + g.vy * A, this.yMid - 660, this.yMid + 660)))
-        : ((g.x += g.vx * A), (g.y += g.vy * A), arkClamp(g, NS_VEHICLE ? 30 : 18))),
-      this.coop)
-    ) {
-      const Q = this.coop.actors[1 - this.coop.current].player;
-      Q !== g &&
-        Q.hp > 0 &&
-        g.hp > 0 &&
-        ((g.x = V(g.x, Q.x - XA.x, Q.x + XA.x)), (g.y = V(g.y, Q.y - XA.y, Q.y + XA.y)));
-    }
-    Math.hypot(g.vx, g.vy) > 1 && (HA(g, NS_VEHICLE ? 28 : 14.5, this.map), this.climbState.active || arkClamp(g, NS_VEHICLE ? 30 : 18));
+        : ((g.x += g.vx * A), (g.y += g.vy * A), arkClamp(g, 18)));
+    Math.hypot(g.vx, g.vy) > 1 && (HA(g, 14.5, this.map), this.climbState.active || arkClamp(g, 18));
     const C = Math.hypot(g.x - i, g.y - I);
     this.dashTime <= 0 && (g.walk = Yg(g.walk, C)),
       (g.vx = A > 0 ? (g.x - i) / A : 0),
@@ -9015,7 +8677,7 @@ class mi {
     for (let B = 0; B < this.weapons.length; B++) {
       const E = this.weapons[B];
       this.updateWeaponAim(E, B, rA),
-        (E.cd -= A * (NS_VEHICLE && this.overdrive > 0 ? 1.35 : 1)),
+        (E.cd -= A),
         (E.kick = Math.max(0, E.kick - A * 7)),
         (E.swing = Math.max(0, E.swing - A)),
         (E.glow = Math.max(0, E.glow - A)),
@@ -9152,7 +8814,7 @@ class mi {
       mobile: this.mobile,
       enemies: this.enemies.count,
       quality: g.quality,
-      views: this.coop ? 2 : 1,
+      views: 1,
     };
     const B = W * (this.showcase && this.showcase.life > 0 ? 0.32 : 1);
     this.fx.update(B);
@@ -9171,7 +8833,6 @@ class mi {
       (this.beams = this.beams.filter((C) => (C.life -= A) > 0)),
       this.forkBolts.length && (this.forkBolts = this.forkBolts.filter((C) => (C.life -= A) > 0)),
       this.forkHits.length && (this.forkHits = this.forkHits.filter((C) => (C.life -= A) > 0)),
-      this.phase === "hub" && this.updateHub(A),
       this.phase !== "combat")
     )
       return;
@@ -9180,20 +8841,7 @@ class mi {
       (this.clearHold -= A), this.clearHold <= 0 && this.clearHoldDone && this.clearHoldDone();
       return;
     }
-    if (this.coop && (!this.showcase || this.showcase.life <= 0)) {
-      this.coop.save();
-      const C = this.coop.actors.findIndex((Q) => !!Q.pendingShowcase);
-      C >= 0 &&
-        this.withActor(C, () => {
-          const Q = this.pendingShowcase;
-          (this.showcase = { ...Q, life: 1.85, max: 1.85, serial: ++this.purchaseSerial }),
-            (this.pendingShowcase = void 0),
-            this.acquisitionShockwave(Q.tier),
-            this.audio.sound(Q.upgraded ? "upgrade" : "acquire"),
-            this.onChange();
-        });
-    }
-    this.coop && this.coop.activate(0), (this.procBudget = 90);
+    this.procBudget = 90;
     const E = W * (this.showcase && this.showcase.life > 0 ? 0.32 : 1);
     (this.streakTime = Math.max(0, this.streakTime - A)),
       this.streakTime || (this.killStreak = 0),
@@ -9277,9 +8925,7 @@ class mi {
           }
       }
       if (C.enemy) {
-        const t = this.coop
-          ? this.coop.actors.findIndex((h) => h.player.hp > 0 && H(C, h.player) < C.r + (NS_VEHICLE ? 27 : 14.5))
-          : H(C, o) < C.r + (NS_VEHICLE ? 27 : 14.5)
+        const t = H(C, o) < C.r + 14.5
             ? 0
             : -1;
         t >= 0 && (this.hurtActor(t, C.damage, C.px, C.py), (C.active = !1));
@@ -9346,7 +8992,7 @@ class mi {
         }
         if (C.enemy)
           this.forActors(() => {
-            H(C, this.player) < C.r + (NS_VEHICLE ? 25 : 10.5) && this.hurt(C.damage, C.x, C.y);
+            H(C, this.player) < C.r + 10.5 && this.hurt(C.damage, C.x, C.y);
           });
         else if (C.damage > 0)
           for (const a of this.grid.query(C.x, C.y, C.r + this.maxEnemyRadius, []))
@@ -9411,15 +9057,8 @@ class mi {
         }),
       ),
       (this.highEnemies = Math.max(this.highEnemies, this.enemies.count)),
-      this.coop)
+      !1)
     ) {
-      if ((this.coop.tickRevive(A), this.phase !== "combat")) return;
-      this.coop.save();
-      const C = this.coop.actors.findIndex((Q) => Q.player.hp > 0 && Q.pendingLevels > 0);
-      if (C >= 0) {
-        this.coop.activate(C), this.openLevel();
-        return;
-      }
     } else {
       if (o.hp <= 0) {
         this.finish(!1);
@@ -9581,7 +9220,7 @@ class mi {
       (A.vy *= Math.exp(-g * 9)),
       A.spawn <= 0 &&
         this.forActors(() => {
-          H(A, this.player) < A.r + (NS_VEHICLE ? 27 : 12.75) &&
+          H(A, this.player) < A.r + 12.75 &&
             this.hurt(
               A.foe >= 0 && !(A.state === pA && $[A.foe].attack === "charge") ? A.damage * 0.5 : A.damage,
               A.x,
@@ -9807,51 +9446,8 @@ class mi {
       this.particle(this.player.x, this.player.y, "#a4f0d4", 22, 1.3),
       this.pendingLevels ? this.openLevel() : this.setPhase("combat"));
   }
-  endCoopWave() {
-    const salvage = Math.max(0, this.scrapBudget * 0.55 - this.scrapDropped) * this.rules.economy / this.coop.actors.length;
-    this.forActors(() => { this.money += salvage; }, true);
-    if (
-      (this.loot.each((A) => {
-        this.withActor(this.nearestActor(A), () => {
-          A.kind === 0 && this.gainXP(A.value),
-            A.kind === 1 && (this.money += A.value * this.rules.economy),
-            A.kind === 4 && this.collectCapsule();
-        }),
-          (A.active = !1);
-      }),
-      this.forActors(() => {
-        (this.money +=
-          (12 + Math.floor(this.wave * 2) + this.stats.economy + this.riskBonus) * this.rules.economy),
-          (this.turrets = []),
-          this.player.hp <= 0 && ((this.player.hp = this.stats.hp * 0.4), (this.player.invuln = 2)),
-          this.makeShop();
-      }, !0),
-      (this.riskBonus = 0),
-      (this.danger = !1),
-      this.enemies.clear(),
-      (this.foeBursts = []),
-      this.projectiles.clear(),
-      this.blades.clear(),
-      (this.zones = []),
-      (this.ults = []),
-      this.wave >= 20 && !this.endless)
-    ) {
-      this.finish(!0);
-      return;
-    }
-    nsMoment("WELLE " + String(this.wave).padStart(2, "0") + " ÜBERSTANDEN", "DIE WERKSTATT HAT GEÖFFNET", this.save.data.settings.reducedMotion),
-      this.audio.sound("wave_clear", 0.9),
-      (this.clearHold = WAVE_CLEAR_HOLD),
-      (this.clearHoldDone = () => {
-        (this.clearHoldDone = null), this.coop.beginShop(), [4, 9, 14].includes(this.wave) && this.setPhase("risk");
-      });
-  }
   endWave() {
     this.storm = null;
-    if (this.coop) {
-      this.endCoopWave();
-      return;
-    }
     if (
       (this.loot.each((A) => {
         if (
@@ -9876,6 +9472,7 @@ class mi {
       (this.zones = []),
       (this.ults = []),
       (this.turrets = []),
+      this.awardStars(this.wave >= 10 ? 2 : this.wave >= 5 ? 1 : 0),
       this.wave >= 20 && !this.endless)
     ) {
       this.finish(!0);
@@ -9889,6 +9486,18 @@ class mi {
         (this.clearHoldDone = null), [4, 9, 14].includes(this.wave) ? this.setPhase("risk") : this.setPhase("shop");
       });
   }
+  // Sterne pro Arena (★ Welle 5, ★★ Welle 10, ★★★ Boss in Welle 20); nicht in den Endlos-Modi
+  awardStars(n) {
+    if (this.climb || n <= 0 || this.endless) return;
+    const s = this.save.data,
+      id = IA[this.map]?.id;
+    if (!id || (s.stars[id] | 0) >= n) return;
+    const before = UNL.keys(s);
+    (s.stars[id] = n), (this.runStars = (this.runStars | 0) + 1);
+    const fresh = UNL.keys(s).filter((k) => !before.includes(k));
+    (this.newUnlocks = (this.newUnlocks || []).concat(fresh)), this.save.write();
+    this.onToast("★".repeat(n) + " " + L("New star!", "Neuer Stern!") + (fresh.length ? " · " + L("Unlocked", "Freigeschaltet") + ": " + fresh.map((k) => UNL.label(k)).join(", ") : ""));
+  }
   makeShop() {
     for (
       this.rerolls = 0,
@@ -9899,12 +9508,10 @@ class mi {
       this.shopOffers.push(this.newOffer());
   }
   newOffer() {
-    const weapons = NS_VEHICLE ? j.filter(w => vehicleWeaponIds.includes(w.id)) : j;
-    const items = NS_VEHICLE ? _.filter(i => !i.stats.engineering && i.id !== "repair") : _;
     const A = Math.random() < 0.45;
     return {
       kind: A ? "weapon" : "item",
-      id: A ? weapons[Math.floor(p(0, weapons.length))].id : items[Math.floor(p(0, items.length))].id,
+      id: A ? ((W) => W[Math.floor(p(0, W.length))].id)(UNL.openWeapons(this.save.data)) : _[Math.floor(p(0, _.length))].id,
       locked: !1,
       sold: !1,
       tier: A ? Ri(this.wave) : 1,
@@ -9958,7 +9565,7 @@ class mi {
   }
   collectCapsule() {
     const A = this.weapons.filter((B) => B.tier < 4).sort((B, E) => B.tier - E.tier),
-      g = j.filter((B) => (!NS_VEHICLE || vehicleWeaponIds.includes(B.id)) && !this.weapons.some((E) => E.id === B.id));
+      g = UNL.openWeapons(this.save.data).filter((B) => !this.weapons.some((E) => E.id === B.id));
     if (this.weapons.length < 6 && g.length)
       return this.grantWeapon(g[Math.floor(Math.random() * g.length)].id, 2);
     if (A.length) return this.grantWeapon(A[0].id, 2, 4);
@@ -10220,8 +9827,7 @@ class mi {
     this.setPhase("shop");
   }
   nextWave() {
-    this.coop?.advanceShop() ||
-      (this.wave++,
+    (this.wave++,
       (this.waveTime = 0),
       (this.envTime = 4),
       (this.formationTimer = 6),
@@ -10243,8 +9849,7 @@ class mi {
       this.saveCheckpoint());
   }
   saveCheckpoint() {
-    this.coop ||
-      this.testRun ||
+    this.testRun ||
       this.god ||
       this.phase !== "combat" ||
       ((this.save.data.checkpoint = {
@@ -10294,7 +9899,7 @@ class mi {
       (this.player.hp = V(g.hp, 1, this.stats.hp)),
       (this.player.x = g.x),
       (this.player.y = g.y),
-      HA(this.player, NS_VEHICLE ? 28 : 16, this.map);
+      HA(this.player, 16, this.map);
     for (const B of [
       "wave",
       "money",
@@ -10341,18 +9946,14 @@ class mi {
         (g.points += 2 + Math.floor(this.wave / 4) + (A ? 5 : 0)),
         (g.bestWave = Math.max(g.bestWave, this.wave)),
         (g.kills += this.kills),
+        A && this.awardStars(3),
         A &&
           (g.difficultyClears[String(this.character)] = Math.max(
             Qg(g.difficultyClears, this.character),
             this.runDifficulty,
           )),
-        A && this.coop)
-      )
-        for (const E of this.coop.actors)
-          g.difficultyClears[String(E.character)] = Math.max(
-            Qg(g.difficultyClears, E.character),
-            this.runDifficulty,
-          );
+        !1)
+      );
       g.history.unshift({
         wave: this.wave,
         kills: this.kills,
@@ -10379,9 +9980,7 @@ class mi {
   }
   continueEndless() {
     (this.endless = !0),
-      this.coop
-        ? (this.forActors(() => this.makeShop(), !0), this.coop.beginShop())
-        : (this.makeShop(), this.setPhase("shop"));
+      this.makeShop(), this.setPhase("shop");
   }
 }
 const LA = [
@@ -10630,470 +10229,6 @@ function ji(e) {
   }
   return (g.dataset.footprintShadows = String(Gg[e].length)), g;
 }
-const ui = 1672,
-  Oi = 941,
-  Hi = { x: -324, y: -1389, w: 2320, h: 3720 },
-  fi = JSON.parse('[{"x":14,"y":455,"w":1,"h":43,"sort":497,"tag":"werkstatt","sx":0,"sy":0},{"x":15,"y":371,"w":1,"h":131,"sort":501,"tag":"werkstatt","sx":3,"sy":0},{"x":16,"y":287,"w":1,"h":219,"sort":505,"tag":"werkstatt","sx":6,"sy":0},{"x":17,"y":203,"w":1,"h":307,"sort":509,"tag":"werkstatt","sx":9,"sy":0},{"x":18,"y":160,"w":1,"h":354,"sort":513,"tag":"werkstatt","sx":12,"sy":0},{"x":19,"y":158,"w":1,"h":360,"sort":517,"tag":"werkstatt","sx":15,"sy":0},{"x":20,"y":158,"w":1,"h":364,"sort":521,"tag":"werkstatt","sx":18,"sy":0},{"x":21,"y":157,"w":1,"h":370,"sort":526,"tag":"werkstatt","sx":21,"sy":0},{"x":22,"y":157,"w":1,"h":374,"sort":530,"tag":"werkstatt","sx":24,"sy":0},{"x":23,"y":157,"w":1,"h":378,"sort":534,"tag":"werkstatt","sx":27,"sy":0},{"x":24,"y":157,"w":1,"h":382,"sort":538,"tag":"werkstatt","sx":30,"sy":0},{"x":25,"y":157,"w":1,"h":386,"sort":542,"tag":"werkstatt","sx":33,"sy":0},{"x":26,"y":156,"w":1,"h":391,"sort":546,"tag":"werkstatt","sx":36,"sy":0},{"x":27,"y":156,"w":1,"h":395,"sort":550,"tag":"werkstatt","sx":39,"sy":0},{"x":28,"y":156,"w":1,"h":400,"sort":555,"tag":"werkstatt","sx":42,"sy":0},{"x":29,"y":156,"w":1,"h":404,"sort":559,"tag":"werkstatt","sx":45,"sy":0},{"x":30,"y":156,"w":1,"h":408,"sort":563,"tag":"werkstatt","sx":48,"sy":0},{"x":31,"y":156,"w":1,"h":412,"sort":567,"tag":"werkstatt","sx":51,"sy":0},{"x":32,"y":156,"w":1,"h":416,"sort":571,"tag":"werkstatt","sx":54,"sy":0},{"x":33,"y":156,"w":1,"h":420,"sort":575,"tag":"werkstatt","sx":57,"sy":0},{"x":34,"y":156,"w":1,"h":424,"sort":579,"tag":"werkstatt","sx":60,"sy":0},{"x":35,"y":155,"w":1,"h":428,"sort":582,"tag":"werkstatt","sx":63,"sy":0},{"x":36,"y":155,"w":2,"h":430,"sort":584,"tag":"werkstatt","sx":66,"sy":0},{"x":38,"y":153,"w":24,"h":433,"sort":585,"tag":"werkstatt","sx":70,"sy":0},{"x":62,"y":150,"w":24,"h":436,"sort":585,"tag":"werkstatt","sx":96,"sy":0},{"x":86,"y":147,"w":22,"h":439,"sort":585,"tag":"werkstatt","sx":122,"sy":0},{"x":108,"y":147,"w":5,"h":438,"sort":584,"tag":"werkstatt","sx":146,"sy":0},{"x":113,"y":146,"w":5,"h":438,"sort":583,"tag":"werkstatt","sx":153,"sy":0},{"x":118,"y":146,"w":5,"h":437,"sort":582,"tag":"werkstatt","sx":160,"sy":0},{"x":123,"y":145,"w":5,"h":437,"sort":581,"tag":"werkstatt","sx":167,"sy":0},{"x":128,"y":145,"w":5,"h":436,"sort":580,"tag":"werkstatt","sx":174,"sy":0},{"x":133,"y":144,"w":6,"h":436,"sort":579,"tag":"werkstatt","sx":181,"sy":0},{"x":139,"y":143,"w":5,"h":436,"sort":578,"tag":"werkstatt","sx":189,"sy":0},{"x":144,"y":143,"w":5,"h":435,"sort":577,"tag":"werkstatt","sx":196,"sy":0},{"x":149,"y":126,"w":5,"h":451,"sort":576,"tag":"werkstatt","sx":203,"sy":0},{"x":154,"y":77,"w":5,"h":499,"sort":575,"tag":"werkstatt","sx":210,"sy":0},{"x":159,"y":76,"w":5,"h":499,"sort":574,"tag":"werkstatt","sx":217,"sy":0},{"x":164,"y":76,"w":5,"h":498,"sort":573,"tag":"werkstatt","sx":224,"sy":0},{"x":169,"y":76,"w":5,"h":497,"sort":572,"tag":"werkstatt","sx":231,"sy":0},{"x":174,"y":75,"w":5,"h":497,"sort":571,"tag":"werkstatt","sx":238,"sy":0},{"x":179,"y":75,"w":5,"h":496,"sort":570,"tag":"werkstatt","sx":245,"sy":0},{"x":184,"y":75,"w":5,"h":495,"sort":569,"tag":"werkstatt","sx":252,"sy":0},{"x":189,"y":75,"w":6,"h":494,"sort":568,"tag":"werkstatt","sx":259,"sy":0},{"x":195,"y":75,"w":5,"h":493,"sort":567,"tag":"werkstatt","sx":267,"sy":0},{"x":200,"y":74,"w":5,"h":493,"sort":566,"tag":"werkstatt","sx":274,"sy":0},{"x":205,"y":74,"w":5,"h":492,"sort":565,"tag":"werkstatt","sx":281,"sy":0},{"x":210,"y":74,"w":5,"h":491,"sort":564,"tag":"werkstatt","sx":288,"sy":0},{"x":215,"y":77,"w":5,"h":487,"sort":563,"tag":"werkstatt","sx":295,"sy":0},{"x":220,"y":83,"w":24,"h":480,"sort":562,"tag":"werkstatt","sx":302,"sy":0},{"x":244,"y":112,"w":1,"h":451,"sort":562,"tag":"werkstatt","sx":328,"sy":0},{"x":245,"y":113,"w":24,"h":449,"sort":561,"tag":"werkstatt","sx":331,"sy":0},{"x":269,"y":126,"w":24,"h":436,"sort":561,"tag":"werkstatt","sx":357,"sy":0},{"x":293,"y":126,"w":24,"h":436,"sort":561,"tag":"werkstatt","sx":383,"sy":0},{"x":317,"y":126,"w":7,"h":436,"sort":561,"tag":"werkstatt","sx":409,"sy":0},{"x":324,"y":126,"w":24,"h":435,"sort":560,"tag":"werkstatt","sx":418,"sy":0},{"x":348,"y":126,"w":24,"h":435,"sort":560,"tag":"werkstatt","sx":444,"sy":0},{"x":372,"y":126,"w":20,"h":435,"sort":560,"tag":"werkstatt","sx":470,"sy":0},{"x":392,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":492,"sy":0},{"x":416,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":518,"sy":0},{"x":440,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":544,"sy":0},{"x":464,"y":126,"w":24,"h":434,"sort":559,"tag":"werkstatt","sx":570,"sy":0},{"x":488,"y":169,"w":4,"h":391,"sort":559,"tag":"werkstatt","sx":596,"sy":0},{"x":492,"y":178,"w":7,"h":381,"sort":558,"tag":"werkstatt","sx":602,"sy":0},{"x":499,"y":194,"w":1,"h":339,"sort":532,"tag":"werkstatt","sx":611,"sy":0},{"x":500,"y":197,"w":8,"h":302,"sort":498,"tag":"werkstatt","sx":614,"sy":0},{"x":508,"y":215,"w":9,"h":283,"sort":497,"tag":"werkstatt","sx":624,"sy":0},{"x":517,"y":236,"w":2,"h":261,"sort":496,"tag":"werkstatt","sx":635,"sy":0},{"x":519,"y":240,"w":1,"h":255,"sort":494,"tag":"werkstatt","sx":639,"sy":0},{"x":520,"y":243,"w":1,"h":233,"sort":475,"tag":"werkstatt","sx":642,"sy":0},{"x":521,"y":245,"w":1,"h":194,"sort":438,"tag":"werkstatt","sx":645,"sy":0},{"x":522,"y":247,"w":1,"h":155,"sort":401,"tag":"werkstatt","sx":648,"sy":0},{"x":523,"y":249,"w":1,"h":116,"sort":364,"tag":"werkstatt","sx":651,"sy":0},{"x":524,"y":252,"w":1,"h":110,"sort":361,"tag":"werkstatt","sx":654,"sy":0},{"x":525,"y":254,"w":1,"h":97,"sort":350,"tag":"werkstatt","sx":657,"sy":0},{"x":526,"y":256,"w":1,"h":58,"sort":313,"tag":"werkstatt","sx":660,"sy":0},{"x":527,"y":259,"w":1,"h":18,"sort":276,"tag":"werkstatt","sx":663,"sy":0},{"x":658,"y":132,"w":1,"h":192,"sort":323,"tag":"seilbahn","sx":666,"sy":0},{"x":659,"y":129,"w":2,"h":197,"sort":325,"tag":"seilbahn","sx":669,"sy":0},{"x":661,"y":109,"w":24,"h":218,"sort":326,"tag":"seilbahn","sx":673,"sy":0},{"x":685,"y":90,"w":24,"h":237,"sort":326,"tag":"seilbahn","sx":699,"sy":0},{"x":709,"y":70,"w":24,"h":257,"sort":326,"tag":"seilbahn","sx":725,"sy":0},{"x":733,"y":56,"w":24,"h":271,"sort":326,"tag":"seilbahn","sx":751,"sy":0},{"x":757,"y":43,"w":24,"h":284,"sort":326,"tag":"seilbahn","sx":777,"sy":0},{"x":781,"y":29,"w":24,"h":298,"sort":326,"tag":"seilbahn","sx":803,"sy":0},{"x":805,"y":16,"w":24,"h":311,"sort":326,"tag":"seilbahn","sx":829,"sy":0},{"x":829,"y":12,"w":24,"h":315,"sort":326,"tag":"seilbahn","sx":855,"sy":0},{"x":853,"y":17,"w":24,"h":310,"sort":326,"tag":"seilbahn","sx":881,"sy":0},{"x":877,"y":24,"w":24,"h":303,"sort":326,"tag":"seilbahn","sx":907,"sy":0},{"x":901,"y":31,"w":24,"h":296,"sort":326,"tag":"seilbahn","sx":933,"sy":0},{"x":925,"y":46,"w":24,"h":281,"sort":326,"tag":"seilbahn","sx":959,"sy":0},{"x":949,"y":70,"w":24,"h":257,"sort":326,"tag":"seilbahn","sx":985,"sy":0},{"x":973,"y":93,"w":24,"h":234,"sort":326,"tag":"seilbahn","sx":1011,"sy":0},{"x":997,"y":117,"w":1,"h":210,"sort":326,"tag":"seilbahn","sx":1037,"sy":0},{"x":998,"y":118,"w":2,"h":208,"sort":325,"tag":"seilbahn","sx":1040,"sy":0},{"x":1000,"y":121,"w":1,"h":203,"sort":323,"tag":"seilbahn","sx":1044,"sy":0},{"x":1198,"y":380,"w":1,"h":22,"sort":401,"tag":"unterkunft","sx":1047,"sy":0},{"x":1199,"y":362,"w":1,"h":45,"sort":406,"tag":"unterkunft","sx":1050,"sy":0},{"x":1200,"y":343,"w":1,"h":69,"sort":411,"tag":"unterkunft","sx":1053,"sy":0},{"x":1201,"y":325,"w":1,"h":92,"sort":416,"tag":"unterkunft","sx":1056,"sy":0},{"x":1202,"y":306,"w":1,"h":117,"sort":422,"tag":"unterkunft","sx":1059,"sy":0},{"x":1203,"y":288,"w":1,"h":140,"sort":427,"tag":"unterkunft","sx":1062,"sy":0},{"x":1204,"y":270,"w":1,"h":163,"sort":432,"tag":"unterkunft","sx":1065,"sy":0},{"x":1205,"y":251,"w":1,"h":187,"sort":437,"tag":"unterkunft","sx":1068,"sy":0},{"x":1206,"y":233,"w":1,"h":210,"sort":442,"tag":"unterkunft","sx":1071,"sy":0},{"x":1207,"y":214,"w":1,"h":235,"sort":448,"tag":"unterkunft","sx":1074,"sy":0},{"x":1208,"y":196,"w":1,"h":258,"sort":453,"tag":"unterkunft","sx":1077,"sy":0},{"x":1209,"y":178,"w":1,"h":281,"sort":458,"tag":"unterkunft","sx":1080,"sy":0},{"x":1210,"y":168,"w":1,"h":294,"sort":461,"tag":"unterkunft","sx":1083,"sy":0},{"x":1211,"y":166,"w":1,"h":298,"sort":463,"tag":"unterkunft","sx":1086,"sy":0},{"x":1212,"y":164,"w":3,"h":301,"sort":464,"tag":"unterkunft","sx":1089,"sy":0},{"x":1215,"y":163,"w":3,"h":303,"sort":465,"tag":"unterkunft","sx":1094,"sy":0},{"x":1218,"y":162,"w":3,"h":305,"sort":466,"tag":"unterkunft","sx":1099,"sy":0},{"x":1221,"y":161,"w":3,"h":307,"sort":467,"tag":"unterkunft","sx":1104,"sy":0},{"x":1224,"y":159,"w":3,"h":310,"sort":468,"tag":"unterkunft","sx":1109,"sy":0},{"x":1227,"y":158,"w":3,"h":312,"sort":469,"tag":"unterkunft","sx":1114,"sy":0},{"x":1230,"y":157,"w":2,"h":314,"sort":470,"tag":"unterkunft","sx":1119,"sy":0},{"x":1232,"y":156,"w":3,"h":316,"sort":471,"tag":"unterkunft","sx":1123,"sy":0},{"x":1235,"y":156,"w":1,"h":317,"sort":472,"tag":"unterkunft","sx":1128,"sy":0},{"x":1236,"y":155,"w":1,"h":324,"sort":478,"tag":"unterkunft","sx":1131,"sy":0},{"x":1237,"y":155,"w":1,"h":371,"sort":525,"tag":"unterkunft","sx":1134,"sy":0},{"x":1238,"y":154,"w":3,"h":373,"sort":526,"tag":"unterkunft","sx":1137,"sy":0},{"x":1241,"y":152,"w":4,"h":376,"sort":527,"tag":"unterkunft","sx":1142,"sy":0},{"x":1245,"y":151,"w":3,"h":378,"sort":528,"tag":"unterkunft","sx":1148,"sy":0},{"x":1248,"y":149,"w":3,"h":381,"sort":529,"tag":"unterkunft","sx":1153,"sy":0},{"x":1251,"y":148,"w":3,"h":383,"sort":530,"tag":"unterkunft","sx":1158,"sy":0},{"x":1254,"y":147,"w":3,"h":385,"sort":531,"tag":"unterkunft","sx":1163,"sy":0},{"x":1257,"y":145,"w":4,"h":388,"sort":532,"tag":"unterkunft","sx":1168,"sy":0},{"x":1261,"y":144,"w":3,"h":390,"sort":533,"tag":"unterkunft","sx":1174,"sy":0},{"x":1264,"y":143,"w":3,"h":392,"sort":534,"tag":"unterkunft","sx":1179,"sy":0},{"x":1267,"y":142,"w":3,"h":394,"sort":535,"tag":"unterkunft","sx":1184,"sy":0},{"x":1270,"y":140,"w":3,"h":397,"sort":536,"tag":"unterkunft","sx":1189,"sy":0},{"x":1273,"y":139,"w":4,"h":399,"sort":537,"tag":"unterkunft","sx":1194,"sy":0},{"x":1277,"y":137,"w":3,"h":402,"sort":538,"tag":"unterkunft","sx":1200,"sy":0},{"x":1280,"y":136,"w":3,"h":404,"sort":539,"tag":"unterkunft","sx":1205,"sy":0},{"x":1283,"y":130,"w":3,"h":411,"sort":540,"tag":"unterkunft","sx":1210,"sy":0},{"x":1286,"y":87,"w":3,"h":455,"sort":541,"tag":"unterkunft","sx":1215,"sy":0},{"x":1289,"y":76,"w":4,"h":467,"sort":542,"tag":"unterkunft","sx":1220,"sy":0},{"x":1293,"y":76,"w":3,"h":468,"sort":543,"tag":"unterkunft","sx":1226,"sy":0},{"x":1296,"y":76,"w":3,"h":469,"sort":544,"tag":"unterkunft","sx":1231,"sy":0},{"x":1299,"y":76,"w":3,"h":470,"sort":545,"tag":"unterkunft","sx":1236,"sy":0},{"x":1302,"y":76,"w":3,"h":471,"sort":546,"tag":"unterkunft","sx":1241,"sy":0},{"x":1305,"y":76,"w":4,"h":472,"sort":547,"tag":"unterkunft","sx":1246,"sy":0},{"x":1309,"y":76,"w":3,"h":473,"sort":548,"tag":"unterkunft","sx":1252,"sy":0},{"x":1312,"y":76,"w":3,"h":474,"sort":549,"tag":"unterkunft","sx":1257,"sy":0},{"x":1315,"y":76,"w":3,"h":475,"sort":550,"tag":"unterkunft","sx":1262,"sy":0},{"x":1318,"y":76,"w":3,"h":476,"sort":551,"tag":"unterkunft","sx":1267,"sy":0},{"x":1321,"y":76,"w":4,"h":477,"sort":552,"tag":"unterkunft","sx":1272,"sy":0},{"x":1325,"y":76,"w":3,"h":478,"sort":553,"tag":"unterkunft","sx":1278,"sy":0},{"x":1328,"y":76,"w":3,"h":479,"sort":554,"tag":"unterkunft","sx":1283,"sy":0},{"x":1331,"y":76,"w":3,"h":480,"sort":555,"tag":"unterkunft","sx":1288,"sy":0},{"x":1334,"y":76,"w":3,"h":481,"sort":556,"tag":"unterkunft","sx":1293,"sy":0},{"x":1337,"y":76,"w":4,"h":482,"sort":557,"tag":"unterkunft","sx":1298,"sy":0},{"x":1341,"y":76,"w":3,"h":483,"sort":558,"tag":"unterkunft","sx":1304,"sy":0},{"x":1344,"y":76,"w":3,"h":484,"sort":559,"tag":"unterkunft","sx":1309,"sy":0},{"x":1347,"y":76,"w":4,"h":485,"sort":560,"tag":"unterkunft","sx":1314,"sy":0},{"x":1351,"y":76,"w":4,"h":486,"sort":561,"tag":"unterkunft","sx":1320,"sy":0},{"x":1355,"y":76,"w":3,"h":487,"sort":562,"tag":"unterkunft","sx":1326,"sy":0},{"x":1358,"y":76,"w":4,"h":488,"sort":563,"tag":"unterkunft","sx":1331,"sy":0},{"x":1362,"y":77,"w":3,"h":488,"sort":564,"tag":"unterkunft","sx":1337,"sy":0},{"x":1365,"y":109,"w":4,"h":457,"sort":565,"tag":"unterkunft","sx":1342,"sy":0},{"x":1369,"y":136,"w":4,"h":431,"sort":566,"tag":"unterkunft","sx":1348,"sy":0},{"x":1373,"y":137,"w":3,"h":431,"sort":567,"tag":"unterkunft","sx":1354,"sy":0},{"x":1376,"y":138,"w":4,"h":431,"sort":568,"tag":"unterkunft","sx":1359,"sy":0},{"x":1380,"y":140,"w":3,"h":430,"sort":569,"tag":"unterkunft","sx":1365,"sy":0},{"x":1383,"y":141,"w":4,"h":430,"sort":570,"tag":"unterkunft","sx":1370,"sy":0},{"x":1387,"y":142,"w":4,"h":430,"sort":571,"tag":"unterkunft","sx":1376,"sy":0},{"x":1391,"y":143,"w":3,"h":430,"sort":572,"tag":"unterkunft","sx":1382,"sy":0},{"x":1394,"y":144,"w":4,"h":430,"sort":573,"tag":"unterkunft","sx":1387,"sy":0},{"x":1398,"y":146,"w":3,"h":429,"sort":574,"tag":"unterkunft","sx":1393,"sy":0},{"x":1401,"y":147,"w":4,"h":429,"sort":575,"tag":"unterkunft","sx":1398,"sy":0},{"x":1405,"y":148,"w":4,"h":429,"sort":576,"tag":"unterkunft","sx":1404,"sy":0},{"x":1409,"y":149,"w":3,"h":429,"sort":577,"tag":"unterkunft","sx":1410,"sy":0},{"x":1412,"y":150,"w":4,"h":429,"sort":578,"tag":"unterkunft","sx":1415,"sy":0},{"x":1416,"y":152,"w":3,"h":428,"sort":579,"tag":"unterkunft","sx":1421,"sy":0},{"x":1419,"y":153,"w":4,"h":428,"sort":580,"tag":"unterkunft","sx":1426,"sy":0},{"x":1423,"y":154,"w":4,"h":428,"sort":581,"tag":"unterkunft","sx":1432,"sy":0},{"x":1427,"y":155,"w":3,"h":428,"sort":582,"tag":"unterkunft","sx":1438,"sy":0},{"x":1430,"y":156,"w":4,"h":428,"sort":583,"tag":"unterkunft","sx":1443,"sy":0},{"x":1434,"y":158,"w":3,"h":427,"sort":584,"tag":"unterkunft","sx":1449,"sy":0},{"x":1437,"y":159,"w":4,"h":427,"sort":585,"tag":"unterkunft","sx":1454,"sy":0},{"x":1441,"y":160,"w":4,"h":427,"sort":586,"tag":"unterkunft","sx":1460,"sy":0},{"x":1445,"y":161,"w":3,"h":427,"sort":587,"tag":"unterkunft","sx":1466,"sy":0},{"x":1448,"y":162,"w":4,"h":427,"sort":588,"tag":"unterkunft","sx":1471,"sy":0},{"x":1452,"y":164,"w":3,"h":426,"sort":589,"tag":"unterkunft","sx":1477,"sy":0},{"x":1455,"y":165,"w":4,"h":426,"sort":590,"tag":"unterkunft","sx":1482,"sy":0},{"x":1459,"y":166,"w":4,"h":426,"sort":591,"tag":"unterkunft","sx":1488,"sy":0},{"x":1463,"y":167,"w":3,"h":426,"sort":592,"tag":"unterkunft","sx":1494,"sy":0},{"x":1466,"y":168,"w":4,"h":426,"sort":593,"tag":"unterkunft","sx":1499,"sy":0},{"x":1470,"y":170,"w":3,"h":425,"sort":594,"tag":"unterkunft","sx":1505,"sy":0},{"x":1473,"y":171,"w":4,"h":425,"sort":595,"tag":"unterkunft","sx":1510,"sy":0},{"x":1477,"y":172,"w":4,"h":425,"sort":596,"tag":"unterkunft","sx":1516,"sy":0},{"x":1481,"y":173,"w":3,"h":425,"sort":597,"tag":"unterkunft","sx":1522,"sy":0},{"x":1484,"y":174,"w":4,"h":425,"sort":598,"tag":"unterkunft","sx":1527,"sy":0},{"x":1488,"y":176,"w":3,"h":424,"sort":599,"tag":"unterkunft","sx":1533,"sy":0},{"x":1491,"y":177,"w":4,"h":424,"sort":600,"tag":"unterkunft","sx":1538,"sy":0},{"x":1495,"y":178,"w":4,"h":424,"sort":601,"tag":"unterkunft","sx":1544,"sy":0},{"x":1499,"y":179,"w":3,"h":424,"sort":602,"tag":"unterkunft","sx":1550,"sy":0},{"x":1502,"y":180,"w":4,"h":424,"sort":603,"tag":"unterkunft","sx":1555,"sy":0},{"x":1506,"y":182,"w":3,"h":423,"sort":604,"tag":"unterkunft","sx":1561,"sy":0},{"x":1509,"y":183,"w":4,"h":423,"sort":605,"tag":"unterkunft","sx":1566,"sy":0},{"x":1513,"y":184,"w":4,"h":423,"sort":606,"tag":"unterkunft","sx":1572,"sy":0},{"x":1517,"y":185,"w":3,"h":423,"sort":607,"tag":"unterkunft","sx":1578,"sy":0},{"x":1520,"y":186,"w":4,"h":423,"sort":608,"tag":"unterkunft","sx":1583,"sy":0},{"x":1524,"y":188,"w":3,"h":422,"sort":609,"tag":"unterkunft","sx":1589,"sy":0},{"x":1527,"y":189,"w":4,"h":422,"sort":610,"tag":"unterkunft","sx":1594,"sy":0},{"x":1531,"y":190,"w":4,"h":422,"sort":611,"tag":"unterkunft","sx":1600,"sy":0},{"x":1535,"y":191,"w":3,"h":422,"sort":612,"tag":"unterkunft","sx":1606,"sy":0},{"x":1538,"y":192,"w":4,"h":422,"sort":613,"tag":"unterkunft","sx":1611,"sy":0},{"x":1542,"y":194,"w":3,"h":421,"sort":614,"tag":"unterkunft","sx":1617,"sy":0},{"x":1545,"y":195,"w":7,"h":421,"sort":615,"tag":"unterkunft","sx":1622,"sy":0},{"x":1552,"y":197,"w":3,"h":418,"sort":614,"tag":"unterkunft","sx":1631,"sy":0},{"x":1555,"y":198,"w":3,"h":416,"sort":613,"tag":"unterkunft","sx":1636,"sy":0},{"x":1558,"y":199,"w":3,"h":414,"sort":612,"tag":"unterkunft","sx":1641,"sy":0},{"x":1561,"y":200,"w":4,"h":412,"sort":611,"tag":"unterkunft","sx":1646,"sy":0},{"x":1565,"y":201,"w":3,"h":410,"sort":610,"tag":"unterkunft","sx":1652,"sy":0},{"x":1568,"y":202,"w":3,"h":408,"sort":609,"tag":"unterkunft","sx":1657,"sy":0},{"x":1571,"y":203,"w":3,"h":406,"sort":608,"tag":"unterkunft","sx":1662,"sy":0},{"x":1574,"y":204,"w":4,"h":404,"sort":607,"tag":"unterkunft","sx":1667,"sy":0},{"x":1578,"y":205,"w":3,"h":402,"sort":606,"tag":"unterkunft","sx":1673,"sy":0},{"x":1581,"y":206,"w":3,"h":400,"sort":605,"tag":"unterkunft","sx":1678,"sy":0},{"x":1584,"y":206,"w":3,"h":399,"sort":604,"tag":"unterkunft","sx":1683,"sy":0},{"x":1587,"y":207,"w":3,"h":397,"sort":603,"tag":"unterkunft","sx":1688,"sy":0},{"x":1590,"y":208,"w":4,"h":395,"sort":602,"tag":"unterkunft","sx":1693,"sy":0},{"x":1594,"y":208,"w":3,"h":394,"sort":601,"tag":"unterkunft","sx":1699,"sy":0},{"x":1597,"y":209,"w":3,"h":392,"sort":600,"tag":"unterkunft","sx":1704,"sy":0},{"x":1600,"y":210,"w":3,"h":390,"sort":599,"tag":"unterkunft","sx":1709,"sy":0},{"x":1603,"y":210,"w":4,"h":389,"sort":598,"tag":"unterkunft","sx":1714,"sy":0},{"x":1607,"y":211,"w":3,"h":387,"sort":597,"tag":"unterkunft","sx":1720,"sy":0},{"x":1610,"y":212,"w":3,"h":385,"sort":596,"tag":"unterkunft","sx":1725,"sy":0},{"x":1613,"y":212,"w":3,"h":384,"sort":595,"tag":"unterkunft","sx":1730,"sy":0},{"x":1616,"y":213,"w":4,"h":382,"sort":594,"tag":"unterkunft","sx":1735,"sy":0},{"x":1620,"y":214,"w":3,"h":380,"sort":593,"tag":"unterkunft","sx":1741,"sy":0},{"x":1623,"y":215,"w":3,"h":378,"sort":592,"tag":"unterkunft","sx":1746,"sy":0},{"x":1626,"y":405,"w":1,"h":187,"sort":591,"tag":"unterkunft","sx":1751,"sy":0},{"x":1627,"y":529,"w":1,"h":61,"sort":589,"tag":"unterkunft","sx":1754,"sy":0},{"x":573,"y":343,"w":1,"h":99,"sort":441,"tag":"kiste1","sx":1757,"sy":0},{"x":574,"y":341,"w":2,"h":103,"sort":443,"tag":"kiste1","sx":1760,"sy":0},{"x":576,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1764,"sy":0},{"x":600,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1790,"sy":0},{"x":624,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1816,"sy":0},{"x":648,"y":340,"w":24,"h":105,"sort":444,"tag":"kiste1","sx":1842,"sy":0},{"x":672,"y":340,"w":18,"h":105,"sort":444,"tag":"kiste1","sx":1868,"sy":0},{"x":690,"y":341,"w":2,"h":103,"sort":443,"tag":"kiste1","sx":1888,"sy":0},{"x":692,"y":343,"w":1,"h":99,"sort":441,"tag":"kiste1","sx":1892,"sy":0},{"x":466,"y":461,"w":1,"h":88,"sort":548,"tag":"fass","sx":1895,"sy":0},{"x":467,"y":459,"w":2,"h":92,"sort":550,"tag":"fass","sx":1898,"sy":0},{"x":469,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1902,"sy":0},{"x":493,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1928,"sy":0},{"x":517,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1954,"sy":0},{"x":541,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":1980,"sy":0},{"x":565,"y":458,"w":24,"h":94,"sort":551,"tag":"fass","sx":2006,"sy":0},{"x":589,"y":458,"w":1,"h":94,"sort":551,"tag":"fass","sx":2032,"sy":0},{"x":590,"y":459,"w":2,"h":92,"sort":550,"tag":"fass","sx":2035,"sy":0},{"x":592,"y":461,"w":1,"h":88,"sort":548,"tag":"fass","sx":2039,"sy":0},{"x":1124,"y":372,"w":1,"h":88,"sort":459,"tag":"kiste2","sx":2042,"sy":0},{"x":1125,"y":370,"w":2,"h":92,"sort":461,"tag":"kiste2","sx":2045,"sy":0},{"x":1127,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":0,"sy":501},{"x":1151,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":26,"sy":501},{"x":1175,"y":369,"w":24,"h":94,"sort":462,"tag":"kiste2","sx":52,"sy":501},{"x":1199,"y":369,"w":5,"h":94,"sort":462,"tag":"kiste2","sx":78,"sy":501},{"x":1204,"y":370,"w":2,"h":92,"sort":461,"tag":"kiste2","sx":85,"sy":501},{"x":1206,"y":372,"w":1,"h":88,"sort":459,"tag":"kiste2","sx":89,"sy":501},{"x":952,"y":416,"w":1,"h":104,"sort":519,"tag":"feuer","sx":92,"sy":501},{"x":953,"y":414,"w":2,"h":108,"sort":521,"tag":"feuer","sx":95,"sy":501},{"x":955,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":99,"sy":501},{"x":979,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":125,"sy":501},{"x":1003,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":151,"sy":501},{"x":1027,"y":413,"w":24,"h":110,"sort":522,"tag":"feuer","sx":177,"sy":501},{"x":1051,"y":413,"w":20,"h":110,"sort":522,"tag":"feuer","sx":203,"sy":501},{"x":1071,"y":414,"w":2,"h":108,"sort":521,"tag":"feuer","sx":225,"sy":501},{"x":1073,"y":416,"w":1,"h":104,"sort":519,"tag":"feuer","sx":229,"sy":501},{"x":1406,"y":508,"w":1,"h":111,"sort":618,"tag":"post","sx":232,"sy":501},{"x":1407,"y":506,"w":2,"h":115,"sort":620,"tag":"post","sx":235,"sy":501},{"x":1409,"y":505,"w":24,"h":117,"sort":621,"tag":"post","sx":239,"sy":501},{"x":1433,"y":505,"w":14,"h":117,"sort":621,"tag":"post","sx":265,"sy":501},{"x":1447,"y":506,"w":2,"h":115,"sort":620,"tag":"post","sx":281,"sy":501},{"x":1449,"y":508,"w":1,"h":111,"sort":618,"tag":"post","sx":285,"sy":501},{"x":695,"y":660,"w":65,"h":241,"sort":901,"tag":"aufrecht","sx":288,"sy":501},{"x":905,"y":660,"w":62,"h":241,"sort":901,"tag":"aufrecht","sx":355,"sy":501},{"x":643,"y":690,"w":62,"h":211,"sort":899,"tag":"aufrecht","sx":419,"sy":501},{"x":960,"y":695,"w":56,"h":206,"sort":899,"tag":"aufrecht","sx":483,"sy":501}]'),
-  zi = [],
-  Zi = {x:  144, y:  751, w:  1241, h:  170, frames:  24, cols:  2, loop:  2.4},
-  Li = {x:  0, y:  0, w:  2, h:  1, frames:  2, cols:  2, loop:  2.4},
-  hofLights = [[1012, 457, 248, "#ff9a3c", 1], [314, 451, 196, "#ffb35c", 1], [1249, 400, 157, "#ffc070", 0], [1358, 281, 118, "#ffcf80", 0], [1581, 451, 91, "#ffb060", 0]],
-  hofBlock = [[1012, 492, 55, 24], [1165, 449, 42, 17], [529, 533, 65, 20], [632, 431, 60, 16], [1428, 614, 21, 10]],
-  yi = { w: ui, h: Oi, plate: Hi, occluders: fi, sway: zi, water: Zi, waterRun: Li },
-  Ni = "__ASSET_95__",
-  bi = "__ASSET_96__",
-  vi = "__ASSET_97__",
-  Xi = "__ASSET_98__",
-  Ti = "__ASSET_99__",
-  Pi = "__ASSET_100__",
-  $i = "__ASSET_101__",
-  _i = [
-    {
-      x: -145,
-      y: 310,
-      w: 250,
-      h: 376,
-      sort: 668,
-      base: 683,
-      amp: 1.8,
-      k: "pine",
-      swayX: -145,
-      swayY: 310,
-      sx: 0,
-      sy: 0,
-    },
-  ],
-  AC = "__ASSET_102__",
-  gC = "__ASSET_103__",
-  BC = 46,
-  EC = [],
-  BA = yi,
-  dB = {
-    ground: Ni,
-    water: bi,
-    waterRun: vi,
-    occ: Xi,
-    occUnder: Ti,
-    front: Pi,
-    frontUnder: $i,
-    smoke: AC,
-    sway: gC,
-  },
-  kB = new Map();
-let QB = !1,
-  xB = 0;
-function oC() {
-  if (!(QB || typeof Image > "u")) {
-    QB = !0;
-    for (const [e, A] of Object.entries(dB)) {
-      const g = new Image();
-      (g.onload = g.onerror =
-        () => {
-          xB++;
-        }),
-        (g.src = A),
-        kB.set(e, g);
-    }
-  }
-}
-function iC() {
-  return oC(), xB >= Object.keys(dB).length;
-}
-const cA = (e) => kB.get(e);
-function kg(e) {
-  const A = Math.min(e.w / BA.w, e.h / BA.h);
-  return (e.hubZoomOverride ? Math.max(A, e.hubZoomOverride) : A) * DV("welt", "zoom");
-}
-function CC(e, A, g) {
-  const B = e.game,
-    E = e.w / g,
-    o = e.h / g,
-    i = B.hubPartner,
-    I = e.hubCamPlate
-      ? { x0: BA.plate.x, y0: BA.plate.y, x1: BA.plate.x + BA.plate.w, y1: BA.plate.y + BA.plate.h }
-      : YA,
-    C = i ? (B.player.x + i.x) / 2 : B.player.x,
-    Q = i ? (B.player.y + i.y) / 2 : B.player.y,
-    a = E >= I.x1 - I.x0 ? (I.x0 + I.x1) / 2 : V(C, I.x0 + E / 2, I.x1 - E / 2),
-    t = o >= I.y1 - I.y0 ? (I.y0 + I.y1) / 2 : V(Q, I.y0 + o / 2, I.y1 - o / 2),
-    h = e.hubZoomOverride ? Math.min(1, A * 7) : 1;
-  (e.camX += (a - e.camX) * h), (e.camY += (t - e.camY) * h);
-}
-const L = { t: 0, puffs: [], acc: [0, 0], motes: [] };
-function IC(e, A) {
-  const g = e.c,
-    B = kg(e),
-    E = iC();
-  e.hubArtLoaded = E;
-  if (!E) {
-    // Fix: statt der Debug-Blockout-Ansicht einen ruhigen Ladezustand zeigen
-    (e.hubFade = 0), (g.fillStyle = "#14110d"), g.fillRect(0, 0, e.w, e.h);
-    const t = (performance.now() / 1e3) % 1.2;
-    (g.font = "700 18px Figtree, sans-serif"), (g.textAlign = "center"), (g.fillStyle = "#e8d9b8");
-    g.fillText("Der Hof wird geladen" + ".".repeat(1 + Math.floor(t / 0.4)), e.w / 2, e.h / 2);
-    return;
-  }
-  CC(e, A, B),
-    (g.fillStyle = "#1d2a1c"),
-    g.fillRect(0, 0, e.w, e.h),
-    g.save(),
-    g.scale(B, B),
-    g.translate(e.w / B / 2 - e.camX, e.h / B / 2 - e.camY),
-    QC(e, A),
-    e.hubBlockout && eB(e, !0),
-    g.restore(),
-    MC(e);
-  if ((e.hubFade ?? 1) < 1)
-    (e.hubFade = Math.min(1, (e.hubFade || 0) + Math.min(0.05, A) * 3)),
-      (g.fillStyle = `rgba(20,17,13,${1 - e.hubFade})`),
-      g.fillRect(0, 0, e.w, e.h);
-}
-typeof window < "u" && setTimeout(oC, 0);
-function Mg(e, A, g, B, E = 26, o = "#fff6e0") {
-  (e.font = `800 ${E}px Figtree, sans-serif`),
-    (e.textAlign = "center"),
-    (e.lineWidth = 6),
-    (e.strokeStyle = "#16120e"),
-    e.strokeText(A, g, B),
-    (e.fillStyle = o),
-    e.fillText(A, g, B);
-}
-function eB(e, A) {
-  const g = e.c,
-    B = e.game;
-  A
-    ? ((g.fillStyle = "#00000055"), g.fillRect(YA.x0, YA.y0, YA.x1, YA.y1))
-    : ((g.fillStyle = "#3f4a35"), g.fillRect(YA.x0, YA.y0, YA.x1, YA.y1)),
-    g.beginPath(),
-    FB.forEach(([E, o], i) => (i ? g.lineTo(E, o) : g.moveTo(E, o))),
-    g.closePath(),
-    (g.fillStyle = A ? "#ffe9b22e" : "#b9ad93"),
-    g.fill(),
-    (g.strokeStyle = "#ffd36a"),
-    (g.lineWidth = 4),
-    g.setLineDash([14, 10]),
-    g.stroke(),
-    g.setLineDash([]);
-  for (const E of yA)
-    (g.fillStyle = E.id === B.hubNear ? "#e09a3a66" : "#e09a3a33"),
-      (g.strokeStyle = "#e09a3a"),
-      (g.lineWidth = 3),
-      g.beginPath(),
-      g.arc(E.x, E.y, E.r, 0, Math.PI * 2),
-      g.fill(),
-      g.stroke(),
-      E.walkIn &&
-        ((g.fillStyle = "#ff6a4a66"),
-        g.fillRect(E.walkIn.x0, E.walkIn.y0, E.walkIn.x1 - E.walkIn.x0, E.walkIn.y1 - E.walkIn.y0)),
-      Mg(
-        g,
-        E.id === "tor"
-          ? "BRÜCKE ↓ Einsatz"
-          : E.id === "werkstatt"
-            ? "WERKSTATT → Talente"
-            : "UNTERKUNFT → Helden",
-        E.x,
-        E.y - E.r - 8,
-        24,
-      );
-  if (
-    (Mg(g, "SPAWN", Rg.x, Rg.y + 30, 20, "#9fe3ff"), Mg(g, "Seilbahn (Kulisse)", 835, 250, 22, "#d8d8d8"), A)
-  )
-    for (const E of BA.occluders)
-      E.tag !== "boden" &&
-        ((g.strokeStyle = "#7fd0ff"),
-        (g.lineWidth = 2),
-        g.strokeRect(E.x, E.y, E.w, E.h),
-        g.beginPath(),
-        g.moveTo(E.x, E.sort),
-        g.lineTo(E.x + E.w, E.sort),
-        (g.strokeStyle = "#ff5fd0"),
-        g.stroke());
-  A ||
-    e.player(
-      B.player.x,
-      B.player.y,
-      B.character,
-      B.player.walk,
-      Math.hypot(B.player.vx, B.player.vy) > 1,
-      !1,
-      B.player.face,
-      B.player.moveBlend,
-    );
-}
-function QC(e, A) {
-  const g = e.c,
-    B = e.game,
-    E = B.player;
-  (L.t += Math.min(0.05, A)), (g.imageSmoothingEnabled = !0), (g.imageSmoothingQuality = "high");
-  const o = BA.plate;
-  g.drawImage(cA("ground"), o.x, o.y, o.w, o.h);
-  L.wt = (L.wt ?? L.t) + Math.min(0.05, A) * DV("welt", "wassertempo");
-  const ws = DV("welt", "wasser");
-  for (const [r, Y] of [
-    [BA.water, cA("water")],
-    [BA.waterRun, cA("waterRun")],
-  ]) {
-    const c = ((L.wt / r.loop) % 1) * r.frames,
-      R = Math.floor(c) % r.frames,
-      G = (R + 1) % r.frames,
-      n = c - Math.floor(c),
-      D = (k, l) => {
-        (g.globalAlpha = l),
-          g.drawImage(Y, (k % r.cols) * r.w, Math.floor(k / r.cols) * r.h, r.w, r.h, r.x, r.y, r.w, r.h);
-      };
-    ws >= 1 ? (D(R, 1), D(G, n), ws > 1 && (g.save(), (g.globalCompositeOperation = "lighter"), D(G, (ws - 1) * 0.6), g.restore())) : ws > 0 && (D(R, ws), D(G, n * ws));
-  }
-  g.globalAlpha = 1;
-  const i = !B.save.data.settings.reducedMotion;
-  i && sC(e);
-  for (const r of yA) r.mark && tC(g, r.mark.x, r.mark.y, r.id === B.hubNear, L.t);
-  const I = B.hubPartner,
-    C = [
-      {
-        y: E.y,
-        draw: () =>
-          e.player(E.x, E.y, B.character, E.walk, Math.hypot(E.vx, E.vy) > 1, !1, E.face, E.moveBlend),
-        x: E.x,
-        tag: I ? 0 : -1,
-      },
-      ...(I ? [{ y: I.y, draw: () => lC(e, I), x: I.x, tag: 1 }] : []),
-    ].sort((r, Y) => r.y - Y.y),
-    Q = cA("occ"),
-    a = cA("front"),
-    t = C.map((r) => {
-      const Y = r.y + wA,
-        c = (xA * DV("welt", "cutout")),
-        R = Y - BC,
-        G = r.x - c - 2,
-        n = r.x + c + 2,
-        D = Math.min(Y - 150, R - c - 2),
-        k = Math.max(Y + 14, R + c + 2),
-        l = [],
-        w = [];
-      let q = 0;
-      if (!e.hubNoOcc) {
-        for (const S of EC)
-          S.sort <= Y + 2 ||
-            S.x > n ||
-            S.x + S.w < G ||
-            S.y > k ||
-            S.y + S.h < D ||
-            (w.push(S),
-            Lg(r.x, Y, 84, 24, S.x, S.y, S.w, S.h) &&
-              (q += qg(a, S.sx, S.sy, S.w, S.h, S.x, S.y, S.w, S.h, r.x, Y, 84, 24)));
-        for (const S of BA.occluders) {
-          if (S.sort <= Y + 2) continue;
-          const VA = Math.max(S.x, G),
-            oA = Math.min(S.x + S.w, n),
-            bA = Math.max(S.y, D),
-            ug = Math.min(S.y + S.h, k);
-          oA <= VA ||
-            ug <= bA ||
-            (l.push([S.sx + (VA - S.x), S.sy + (bA - S.y), oA - VA, ug - bA, VA, bA]),
-            Lg(r.x, Y, 84, 24, S.x, S.y, S.w, S.h) &&
-              (q += qg(Q, S.sx, S.sy, S.w, S.h, S.x, S.y, S.w, S.h, r.x, Y, 84, 24)));
-        }
-      }
-      const m = !e.hubNoCut && wB(q, 84, 24) ? { x: r.x, y: R, r: c } : null;
-      return { h: r, pieces: l, sways: w, hole: m, box: [G, D, n - G, k - D] };
-    }),
-    h = cA("occUnder"),
-    s = cA("frontUnder");
-  if (!e.hubNoUnder && h?.complete && s?.complete)
-    for (const r of t)
-      r.hole &&
-        GB(g, [r.hole], (Y) => {
-          for (const c of r.sways) Y.drawImage(s, c.sx, c.sy, c.w, c.h, c.x, c.y, c.w, c.h);
-          for (const [c, R, G, n, D, k] of r.pieces) Y.drawImage(h, c, R, G, n, D, k, G, n);
-        });
-  const U = [];
-  e.hubCut = 0;
-  for (const r of t) {
-    if ((r.h.draw(), r.hole && U.push(r.hole), !r.pieces.length && !r.sways.length)) continue;
-    const [Y, c, R, G] = r.box,
-      n = (D) => {
-        if (r.sways.length) {
-          D.save(), D.beginPath(), D.rect(Y, c, R, G), D.clip();
-          for (const k of r.sways) eC(D, a, k, i ? JB({ ...k, x: k.swayX }) : 0);
-          D.restore();
-        }
-        for (const [k, l, w, q, m, S] of r.pieces) D.drawImage(Q, k, l, w, q, m, S, w, q);
-      };
-    RB(g, r.box[0], r.box[1], r.box[2], r.box[3], U, n) && e.hubCut++;
-  }
-  if (I) {
-    for (const r of C) hC(g, r.tag === 1 ? "P2" : "P1", r.x, r.y - 66, r.tag === 1 ? "#b6cff4" : "#edce91");
-    I.spawn > 0 && UC(g, I);
-  }
-  const M = cA("smoke");
-  $B.forEach((r, Y) => {
-    for (L.acc[Y] += Math.min(0.05, A) * 1.6; L.acc[Y] >= 1; )
-      (L.acc[Y] -= 1),
-        L.puffs.push({
-          x: r.x + (Math.random() - 0.5) * 8,
-          y: r.y,
-          vx: 6 + Math.random() * 8,
-          vy: -20 - Math.random() * 10,
-          age: 0,
-          life: 4 + Math.random() * 2,
-          size: 22 + Math.random() * 10,
-          a: Math.random() * 6.28,
-        });
-  });
-  for (const r of L.puffs)
-    (r.age += Math.min(0.05, A)),
-      (r.x += r.vx * Math.min(0.05, A)),
-      (r.y += r.vy * Math.min(0.05, A)),
-      (r.a += 0.2 * Math.min(0.05, A));
-  L.puffs = L.puffs.filter((r) => r.age < r.life && r.y > -40).slice(-40);
-  for (const r of L.puffs) {
-    const Y = r.age / r.life,
-      c = r.size * (0.6 + Y * 1.8);
-    g.save(),
-      (g.globalAlpha = Math.sin(Math.PI * Math.min(1, Y * 1.1)) * 0.22),
-      g.translate(r.x, r.y),
-      g.rotate(r.a),
-      g.drawImage(M, -c / 2, -c / 2, c, c),
-      g.restore();
-  }
-  g.save(), (g.globalCompositeOperation = "lighter");
-  for (const [r, Y, c, R, G] of hofLights) {
-    const fk = DV("licht", "fackeln"),
-      lm = DV("licht", "lampen"),
-      n = G ? 0.82 + (Math.sin(L.t * 11.3 + r) * 0.08 + Math.sin(L.t * 23.7 + Y) * 0.06 + Math.sin(L.t * 3.1) * 0.04) * fk : 0.96 + Math.sin(L.t * 1.7 + r) * 0.04 * fk;
-    if (lm <= 0) continue;
-    (g.globalAlpha = Math.min(1, (G ? 0.5 : 0.36) * n * lm)), g.drawImage(dA(R), r - c * n, Y - c * 0.75 * n, 2 * c * n, 1.5 * c * n);
-    G && ((g.globalAlpha = Math.min(1, 0.35 * n * lm)), g.drawImage(dA("#ffe0a0"), r - c * 0.3, Y - c * 0.3, c * 0.6, c * 0.6));
-  }
-  g.restore();
-  i && B.save.data.settings.particles > 0 && YC(e, Math.min(0.05, A));
-}
-function JB(e) {
-  const A = L.t,
-    g = 0.65 + 0.35 * Math.sin(A * 0.37 - e.x * 0.002) + 0.2 * Math.sin(A * 0.91 + e.base * 0.01);
-  return e.amp * DV("welt", "wiegen") * g * Math.sin(A * (e.k === "pine" ? 1.25 : 2.1) - e.x * 0.006 + e.base * 0.003);
-}
-function eC(e, A, g, B) {
-  const E = g.base - g.swayY || 1;
-  e.save(),
-    e.setTransform(
-      e
-        .getTransform()
-        .translate(g.x, g.base)
-        .multiply(new DOMMatrix([1, 0, -B / E, 1, 0, 0])),
-    ),
-    e.drawImage(A, g.sx, g.sy, g.w, g.h, 0, g.y - g.base, g.w, g.h),
-    e.restore();
-}
-function aC(e, A, g, B) {
-  const E = g.base - g.y || 1;
-  e.save(),
-    e.setTransform(
-      e
-        .getTransform()
-        .translate(g.x, g.base)
-        .multiply(new DOMMatrix([1, 0, -B / E, 1, 0, 0])),
-    ),
-    e.drawImage(A, g.sx, g.sy, g.w, g.h, 0, g.y - g.base, g.w, g.h),
-    e.restore();
-}
-function sC(e) {
-  const A = e.c,
-    g = cA("sway"),
-    B = kg(e),
-    E = e.w / B / 2 + 40,
-    o = e.h / B / 2 + 40;
-  for (const i of BA.sway)
-    i.x > e.camX + E ||
-      i.x + i.w < e.camX - E ||
-      i.y > e.camY + o ||
-      i.y + i.h < e.camY - o ||
-      aC(A, g, i, JB(i));
-}
-function tC(e, A, g, B, E) {
-  const o = B ? 1 + 0.035 * Math.sin(E * 4.2) : 1,
-    i = 50 * o,
-    I = 19 * o;
-  e.save(),
-    (e.globalAlpha = 0.28),
-    (e.fillStyle = "#4a3320"),
-    e.beginPath(),
-    e.ellipse(A + 2, g + 3, i + 6, I + 4, 0, 0, Math.PI * 2),
-    e.fill(),
-    (e.globalAlpha = B ? 0.98 : 0.86);
-  const C = e.createLinearGradient(A - i, g - I, A + i, g + I);
-  C.addColorStop(0, B ? "#fff6dc" : "#f7ead0"),
-    C.addColorStop(0.55, B ? "#f4d79a" : "#e6d2a8"),
-    C.addColorStop(1, B ? "#d9a85a" : "#c7ad83"),
-    (e.fillStyle = C),
-    e.beginPath(),
-    e.ellipse(A, g, i, I, 0, 0, Math.PI * 2),
-    e.ellipse(A, g, i - 9, I - 5, 0, 0, Math.PI * 2, !0),
-    e.fill("evenodd"),
-    (e.globalAlpha = B ? 0.95 : 0.8),
-    (e.strokeStyle = "#3b2a1b"),
-    (e.lineWidth = 2.4),
-    e.beginPath(),
-    e.ellipse(A, g, i, I, 0, 0, Math.PI * 2),
-    e.stroke(),
-    (e.lineWidth = 1.6),
-    e.beginPath(),
-    e.ellipse(A, g, i - 9, I - 5, 0, 0, Math.PI * 2),
-    e.stroke();
-  const Q = 10,
-    a = B ? E * 0.6 : 0;
-  e.fillStyle = "#6b4a2b";
-  for (let t = 0; t < Q; t++) {
-    const h = a + (t / Q) * Math.PI * 2;
-    e.beginPath(),
-      e.ellipse(A + Math.cos(h) * (i - 4.5), g + Math.sin(h) * (I - 2.5), 2.2, 1.3, 0, 0, Math.PI * 2),
-      e.fill();
-  }
-  B &&
-    ((e.globalAlpha = 0.22 + 0.08 * Math.sin(E * 4.2)),
-    (e.fillStyle = "#fff1c4"),
-    e.beginPath(),
-    e.ellipse(A, g, i - 10, I - 6, 0, 0, Math.PI * 2),
-    e.fill()),
-    e.restore();
-}
-function hC(e, A, g, B, E) {
-  e.save(),
-    (e.font = "800 13px Figtree, sans-serif"),
-    (e.textAlign = "center"),
-    (e.lineWidth = 4),
-    (e.strokeStyle = "#1f1710"),
-    e.strokeText(A, g, B),
-    (e.fillStyle = E),
-    e.fillText(A, g, B),
-    e.restore();
-}
-function lC(e, A) {
-  const g = e.c,
-    B = 1 - A.spawn / 0.9;
-  if (A.spawn <= 0) {
-    e.player(A.x, A.y, A.hero, A.walk, Math.hypot(A.vx, A.vy) > 1, !1, A.face, A.moveBlend);
-    return;
-  }
-  const E = V(B / 0.55, 0, 1),
-    o = V((B - 0.55) / 0.45, 0, 1),
-    i = -150 * (1 - E) ** 2,
-    I = o > 0 ? 1 - 0.18 * Math.sin(o * Math.PI) : 1,
-    C = A.y + wA;
-  g.save(),
-    (g.globalAlpha = 0.25 * E),
-    (g.fillStyle = "#2a1d12"),
-    g.beginPath(),
-    g.ellipse(A.x, C + 2, 20 * (0.5 + E * 0.5), 7 * (0.5 + E * 0.5), 0, 0, Math.PI * 2),
-    g.fill(),
-    (g.globalAlpha = Math.min(1, E * 1.6)),
-    g.translate(A.x, C),
-    g.scale(1 / I, I),
-    g.translate(-A.x, -C),
-    e.player(A.x, A.y + i, A.hero, 0, !1, !1, A.face, 0),
-    g.restore();
-}
 // t132: Geschosse der neuen Schusswaffen (Nagel, Schrot, glühende Niete, Gatling-Leuchtspur)
 function styShot(i, Q, l, sh) {
   const a = Math.atan2(l.vy, l.vx),
@@ -11250,32 +10385,6 @@ function killPop(G, A) {
     (G.killStopAt = G.time), big && G.hitStop(0.07), (G.shake = Math.max(G.shake, big ? 5 : 1.6));
   }
 }
-function UC(e, A) {
-  const g = 1 - A.spawn / 0.9,
-    B = V((g - 0.55) / 0.45, 0, 1);
-  if (B <= 0) return;
-  const E = A.y + wA;
-  e.save(),
-    (e.globalAlpha = 0.6 * (1 - B)),
-    (e.strokeStyle = "#fff4d8"),
-    (e.lineWidth = 3),
-    e.beginPath(),
-    e.ellipse(A.x, E, 20 + 46 * B, 7 + 16 * B, 0, 0, Math.PI * 2),
-    e.stroke(),
-    (e.fillStyle = "#e9dcc0");
-  for (let o = 0; o < 7; o++) {
-    const i = (o / 7) * Math.PI * 2 + 0.3,
-      I = 14 + 40 * B;
-    (e.globalAlpha = 0.45 * (1 - B)),
-      e.beginPath(),
-      e.arc(A.x + Math.cos(i) * I, E + Math.sin(i) * I * 0.35 - 4 * B, 5 + 4 * B, 0, Math.PI * 2),
-      e.fill();
-  }
-  e.restore();
-}
-// t105u: gemeinsame Bühne in Konzept-Koordinaten (1280 × 720, hoch: 390 breit) für Menü / HUD / Levelaufstieg.
-// t122u: UI-Größe. "auto" = passend zum Fenster; Zahl = Wunschgröße (0.8–1.5, groß = Sofa/TV). Bühnen (Menü, Werkstatt, Talentbaum, Levelaufstieg)
-// werden nie größer als das Fenster (kein Abschneiden), nur kleiner; das HUD folgt der Wahl innerhalb sicherer Grenzen.
 function uiScaleSetting() {
   try {
     const s = globalThis.nachtschrott?.game?.save?.data?.settings?.uiScale;
@@ -11316,7 +10425,7 @@ function padConnected() {
 function isDesktopView() {
   const vw = innerWidth || 1280,
     vh = innerHeight || 720;
-  return !(typeof matchMedia == "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) && vw >= 900 && vh >= 480;
+  return !PLAT.isTouch() && vw >= 900 && vh >= 480;
 }
 // t149u: Hintergrund über die (am PC jetzt kleinere) 1280×720-Bühne hinaus fortsetzen – gespiegelte Ränder, nach außen abgedunkelt, damit kein schwarzer Rahmen entsteht
 function nsBgExt(A, img, X0, Y0, w, h, vw, vh) {
@@ -11360,148 +10469,6 @@ function nsStage() {
   // q: Hochformat mit wenig Höhe (iPhone SE) rückt Held + Menü nach oben
   const q = portrait ? Math.max(0, Math.min(120, 766 - H)) : 0;
   return { k, dk, W, H, q, ox: portrait ? 0 : (W - 1280) / 2, oy: portrait ? 0 : (H - 720) / 2, portrait, flat: !portrait && vh < 560, vw, vh };
-}
-// t101u: Hof-Partikel = feiner Staub im Sonnenlicht (weich, leicht hell, schwebt und driftet langsam, glimmt sanft auf).
-// Größe und Tempo in Bildschirm-Pixeln, damit der Staub bei jeder Zoomstufe gleich groß wirkt.
-const hofGlowC = new Map(),
-  HOF_FX = {
-    sonnenstaub: { stops: ["#fffae8", "#ffeec8", "#ffe2aa"], core: "#fffaf0", vy: 0, glow: 1 },
-    glut: { stops: ["#ffd08a", "#ff9a3c", "#e8622a"], core: "#fff0c8", vy: -16, glow: 1.1 },
-    asche: { stops: ["#eee8de", "#cfc8bd", "#a49c90"], core: "#ddd6cc", vy: 9, glow: 0.35 },
-  };
-function hofGlowSprite(typ = "sonnenstaub", w = 0.5) {
-  if (typeof document > "u") return null;
-  const key = typ + w;
-  if (hofGlowC.has(key)) return hofGlowC.get(key);
-  const m = HOF_FX[typ] || HOF_FX.sonnenstaub,
-    c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d"),
-    r = x.createRadialGradient(32, 32, 0, 32, 32, 32),
-    rgb = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(",")},${a})`,
-    [a, b, d] = m.stops.map((h) => devTint(h, w));
-  r.addColorStop(0, rgb(a, 1)), r.addColorStop(0.18, rgb(b, 0.85)), r.addColorStop(0.45, rgb(d, 0.25)), r.addColorStop(1, rgb(d, 0));
-  return (x.fillStyle = r), x.fillRect(0, 0, 64, 64), hofGlowC.size > 40 && hofGlowC.clear(), hofGlowC.set(key, c), c;
-}
-function YC(e, A) {
-  const H = DEV.v.hofFx,
-    typ = H.typ,
-    m = HOF_FX[typ] || HOF_FX.sonnenstaub,
-    g = e.c,
-    B = e.game,
-    E = kg(e),
-    sp = 1 / E,
-    o = e.w / E / 2,
-    i = e.h / E / 2,
-    I = typ === "aus" ? 0 : Math.round((B.mobile ? 55 : 85) * Math.min(1, B.save.data.settings.particles) * H.menge),
-    C = e.camX - o,
-    Q = e.camX + o,
-    a = e.camY - i,
-    t = e.camY + i,
-    glow = hofGlowSprite(typ, H.waerme),
-    tp = H.tempo,
-    dr = H.drift,
-    op = H.deckkraft,
-    core = devTint(m.core, H.waerme);
-  if (!glow) return;
-  for (; L.motes.length < I; )
-    L.motes.push({
-      x: C + Math.random() * (Q - C),
-      y: a + Math.random() * (t - a),
-      vx: 3 + Math.random() * 7,
-      vy: -1.5 - Math.random() * 3,
-      ph: Math.random() * 6.28,
-      tw: 0.25 + Math.random() * 0.5,
-      size: 2 + Math.random() * 2,
-      far: Math.random() < 0.3,
-    });
-  L.motes.length > I && (L.motes.length = I);
-  const gust = 1 + 0.35 * Math.sin(L.t * 0.21),
-    dt = A * tp;
-  g.save();
-  for (const s of L.motes) {
-    (s.ph += dt),
-      (s.x += (s.vx * gust * (typ === "asche" ? 0.5 : 1) + (Math.sin(s.ph * 0.7) * 5 + Math.sin(s.ph * 1.9) * 2) * dr) * sp * dt),
-      (s.y += (s.vy + m.vy * (s.far ? 0.7 : 1) + Math.cos(s.ph * 0.55) * 4 * dr) * sp * dt),
-      s.x > Q + 20 * sp && (s.x = C - 16 * sp),
-      s.x < C - 22 * sp && (s.x = Q + 14 * sp),
-      s.y < a - 20 * sp && (s.y = t + 14 * sp),
-      s.y > t + 22 * sp && (s.y = a - 14 * sp);
-    // sanftes Aufglimmen, wenn das Korn durchs Sonnenlicht dreht
-    const lit = Math.max(0, Math.sin(s.ph * s.tw)) ** 6,
-      R = s.size * sp * 1.3 * (s.far ? 0.75 : 1) * H.groesse,
-      k = R * (3.2 + lit * 2.4);
-    // ganz weicher dunkler Hof, damit das helle Korn auch auf hellem Pflaster lesbar bleibt
-    (g.globalCompositeOperation = "source-over"), (g.globalAlpha = Math.min(1, (s.far ? 0.07 : 0.12) * op)), (g.fillStyle = "#3a2a18"), g.beginPath(), g.arc(s.x, s.y + R * 0.3, R * 1.9, 0, Math.PI * 2), g.fill();
-    (g.globalCompositeOperation = "lighter"), (g.globalAlpha = Math.min(1, ((s.far ? 0.36 : 0.55) + lit * 0.45) * op * m.glow)), g.drawImage(glow, s.x - k, s.y - k, k * 2, k * 2);
-    (g.globalCompositeOperation = "source-over"), (g.globalAlpha = Math.min(1, ((s.far ? 0.55 : 0.82) + lit * 0.18) * op)), (g.fillStyle = core), g.beginPath(), g.arc(s.x, s.y, R * 0.55, 0, Math.PI * 2), g.fill();
-  }
-  g.restore();
-  typeof window < "u" && (window.__hofMotes = { n: L.motes.length, typ });
-}
-function MC(e) {
-  const A = e.game;
-  if (A.hubReturn <= 0 || !A.hubWelcome) return;
-  const g = e.c,
-    B = A.hubReturn,
-    E = Math.min(1, B / 0.8) * Math.min(1, (3.2 - B) / 0.4 + 0.2),
-    o = e.scale || 1,
-    i = innerWidth;
-  let I = A.hubWelcome;
-  let C = V(i * 0.045, 40, 68);
-  g.save(), (g.globalAlpha = V(E, 0, 1));
-  const Q = (l) => `900 ${l / o}px "Barlow Condensed", Sora, sans-serif`;
-  I = I.toUpperCase();
-  g.font = Q(C);
-  const a = (i - 56) / o,
-    t = C * 0.62,
-    h = C * 0.34;
-  let s = g.measureText(I).width;
-  s + (t * 2) / o > a && ((C *= a / (s + (t * 2) / o)), (g.font = Q(C)), (s = g.measureText(I).width));
-  const U = (C + h * 2) / o,
-    M = s + (t * 2) / o,
-    r = e.w / 2,
-    Y = [...document.querySelectorAll(".hub-hud .hub-place, .hub-hud .hub-join, .hub-hud .hub-actions")]
-      .map((l) => l.getBoundingClientRect())
-      .filter((l) => l.height && l.bottom < innerHeight * 0.5),
-    c = i / 2 - (M * o) / 2 - 12,
-    R = i / 2 + (M * o) / 2 + 12,
-    k =
-      ((Y.every((l) => l.right < c || l.left > R) ? 16 - 18 : Math.max(16, ...Y.map((l) => l.bottom))) + 18) /
-      o;
-  {
-    // Industrial Noir: abgeschrägte Stahlplatte mit Orange-Kante
-    const x0 = r - M / 2, cut = 10 / o;
-    (g.fillStyle = "rgba(16, 18, 21, 0.86)"),
-      (g.strokeStyle = "rgba(255, 255, 255, 0.12)"),
-      (g.lineWidth = 1 / o),
-      g.beginPath(),
-      g.moveTo(x0 + cut, k),
-      g.lineTo(x0 + M, k),
-      g.lineTo(x0 + M, k + U - cut),
-      g.lineTo(x0 + M - cut, k + U),
-      g.lineTo(x0, k + U),
-      g.lineTo(x0, k + cut),
-      g.closePath(),
-      g.fill(),
-      g.stroke(),
-      (g.fillStyle = "#ff7a1a"),
-      g.fillRect(x0 + M * 0.3, k + U - 3 / o, M * 0.4, 3 / o);
-  }
-    (g.textAlign = "center"),
-    (g.textBaseline = "middle"),
-    (g.lineJoin = "round"),
-    (g.shadowColor = "rgba(0, 0, 0, 0.55)"),
-    (g.shadowBlur = 4 / o),
-    (g.shadowOffsetY = 2 / o),
-    (g.lineWidth = 6 / o),
-    (g.strokeStyle = "#0b0c0e"),
-    g.strokeText(I, r, k + U / 2 + (C * 0.04) / o),
-    (g.shadowColor = "transparent"),
-    (g.fillStyle = "#ffffff"),
-    g.fillText(I, r, k + U / 2 + (C * 0.04) / o),
-    g.restore(),
-    (e.hubBeatBox = { x: r - M / 2, y: k, w: M, h: U, px: C });
 }
 const cC = 14,
   aB = 0,
@@ -11547,24 +10514,14 @@ class FC {
   get viewport() {
     return { x: 0, y: 0, width: innerWidth, height: innerHeight };
   }
-  coopFit = 1;
-  hubNoOcc = !1;
-  hubNoCut = !1;
-  hubNoUnder = !1;
   noCut = !1;
   noCoverSprites = !1;
-  hubCut = 0;
   arenaCut = 0;
-  hubBeatBox;
   camX = 0;
   camY = 0;
   mode = "menu";
   uiTheme = "a";
   menuHome = !0;
-  hubBlockout = !1;
-  hubArtLoaded = !1;
-  hubZoomOverride = 0;
-  hubCamPlate = !1;
   selected = 0;
   fps = 60;
   frameMs = 0;
@@ -11587,7 +10544,7 @@ class FC {
         width: g + "px",
         height: B + "px",
       });
-    const E = matchMedia("(pointer:coarse)").matches;
+    const E = PLAT.isTouch();
     (this.game.mobile = E),
       (this.dpr = this.targetDpr),
       (this.canvas.width = Math.round(g * this.dpr)),
@@ -11641,20 +10598,30 @@ class FC {
       (hQ.fillStyle = hG),
       hQ.fillRect(0, 0, g, B);
   }
+  // Auflösung: im Menü begrenzt; im Kampf (Auto) zusätzlich nach Bildzeit geregelt (dynScale 0,5…1)
+  dynScale = 1;
+  dynSlow = 0;
+  dynFast = 0;
   get targetDpr() {
-    if (this.mode === "menu") return devicePixelRatio || 1;
+    const px = Math.max(1, (this.viewport?.width || 1280) * (this.viewport?.height || 720));
+    if (this.mode === "menu") return Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / px));
+    const A = this.game.save.data.settings.quality;
+    return A === "auto" ? this.autoDpr * this.dynScale : this.autoDpr;
+  }
+  updateDynScale(ms) {
+    if (this.mode === "menu" || this.game.save.data.settings.quality !== "auto" || this.game.phase !== "combat") return;
+    // ms = echte Zeit zwischen zwei gezeichneten Bildern
+    ms > 21 ? ((this.dynSlow += ms), (this.dynFast = 0)) : ms < 17.5 ? ((this.dynFast += ms), (this.dynSlow = Math.max(0, this.dynSlow - ms * 0.5))) : 0;
+    this.dynSlow > 1200 && ((this.dynScale = Math.max(0.5, this.dynScale * 0.85)), (this.dynSlow = 0));
+    this.dynFast > 5e3 && ((this.dynScale = Math.min(1, this.dynScale * 1.08)), (this.dynFast = 0));
+  }
+  get autoDpr() {
     const A = this.game.save.data.settings.quality;
     return A === "low"
-      ? this.game.coop
-        ? 0.62
-        : 0.75
+      ? 0.75
       : A === "high"
         ? Math.min(2, devicePixelRatio || 1)
-        : this.game.coop && this.game.enemies.count > 180
-          ? this.game.enemies.count > 320
-            ? 0.52
-            : 0.6
-          : this.game.enemies.count > 520
+        : this.game.enemies.count > 520
             ? 0.54
             : this.game.enemies.count > 320
               ? 0.6
@@ -11667,13 +10634,12 @@ class FC {
   get baseZoom() {
     const A = this.game.save.data.settings.cameraZoom;
     return (
-      (Number.isFinite(A) ? V(A, 0.6, 1.2) : 0.75) *
-      (this.game.coop && this.game.phase !== "hub" ? this.coopFit : 1)
+      (Number.isFinite(A) ? V(A, 0.6, 1.2) : 0.75)
     );
   }
   get paintedPlate() {
     const A = this.game;
-    return this.mode !== "menu" && A.phase !== "hub" && !A.climbState.active ? cB(A.map) : void 0;
+    return this.mode !== "menu" && !A.climbState.active ? cB(A.map) : void 0;
   }
   get cameraZoom() {
     const A = this.baseZoom,
@@ -11694,7 +10660,6 @@ class FC {
   }
   previewFace = 1;
   player(A, g, B, E, o = !1, i = !1, I = 1, C = o ? 1 : 0) {
-    if (NS_VEHICLE && this.mode === "menu") return;
     const Q = this.c,
       a = new X(Q);
     if ((Q.save(), Q.translate(A, g), this.game.phase === "defeat")) {
@@ -12421,7 +11386,7 @@ class FC {
       A.stroke(),
       A.restore();
     const h = Math.min(
-        ...(g.coop ? g.coop.actors.map((Y) => Math.abs(Y.player.y - i)) : [Math.abs(g.player.y - i)]),
+        Math.abs(g.player.y - i),
       ),
       s = Math.max(0, 1 - h / 260),
       U = 0.5 + 0.5 * Math.sin(g.time * (4 + s * 10)),
@@ -12568,7 +11533,7 @@ class FC {
     const g = this.c,
       B = new X(g),
       E = this.game,
-      o = (i) => g.setLineDash(E.coop && E.enemies.count > 120 ? [] : i);
+      o = (i) => g.setLineDash(i);
     g.save();
     for (const i of E.zones) {
       if (A && !i.enemy) continue;
@@ -12724,7 +11689,7 @@ class FC {
             (g.font = "700 11px Figtree"),
             (g.textAlign = "center"),
             (g.fillStyle = "#ff8997"),
-            g.fillText(mB[i.bossPattern], i.x, i.y - i.r - 58);
+            g.fillText(I18N.tr(mB[i.bossPattern]), i.x, i.y - i.r - 58);
         }
       }),
       g.restore();
@@ -12814,11 +11779,9 @@ class FC {
       E = this.viewWidth / 2 + 140,
       o = this.viewHeight / 2 + 140;
     if (!B.count) return;
-    const i = !!A.coop,
-      I = (C) =>
+    const I = (C) =>
         Math.abs(C.x - this.camX) < E &&
-        Math.abs(C.y - this.camY) < o &&
-        !(i && (C.kind === u.Ember || C.kind === u.Twinkle || C.kind === u.Chip || C.kind === u.Casing));
+        Math.abs(C.y - this.camY) < o;
     for (const C of B.items) {
       if (!C.active || !I(C)) continue;
       const Q = C.life / C.max;
@@ -13038,7 +12001,7 @@ class FC {
   prepareCircles() {
     const A = this.game;
     if (
-      ((this.cutHoles = (A.coop ? A.coop.snapshot().map((g) => g.player) : [A.player])
+      ((this.cutHoles = [A.player]
         .filter((g) => g.hp > 0)
         .map((g) => ({ x: g.x, y: g.y - cC, foot: g.y }))),
       (this.arenaCut = 0),
@@ -13088,7 +12051,6 @@ class FC {
   silhouetteCache = new Map();
   ghostSilhouette = !1;
   occludedSilhouette(A) {
-    if (NS_VEHICLE) return;
     const g = this.game,
       B = g.player,
       E = this.c;
@@ -13105,7 +12067,7 @@ class FC {
       const M = Q.getContext("2d");
       M.drawImage(a, 0, 0),
         (M.globalCompositeOperation = "source-in"),
-        (M.fillStyle = g.coop ? (A ? "#b6cff4" : "#f1d79a") : "#f1dcae"),
+        (M.fillStyle = "#f1dcae"),
         M.fillRect(0, 0, Q.width, Q.height),
         this.silhouetteCache.set(C, Q);
     }
@@ -13316,32 +12278,17 @@ class FC {
       i.restore();
   }
   drawActor(A) {
-    if (NS_VEHICLE) { drawVehicle(this); return; }
     const g = this.game,
       B = this.c,
       E = new X(B),
       o = g.player;
-    if (o.hp <= 0 && g.coop) {
-      B.save(),
-        B.translate(o.x, o.y),
-        B.rotate(-Math.PI / 2),
-        (B.globalAlpha = 0.55),
-        this.player(0, 0, g.character, g.time, !1, !1, o.face),
-        B.restore(),
-        E.ellipse(o.x, o.y + 24, 27, 14, "#ff345511", "#ff7285", 1.5),
-        (B.font = "bold 14px Figtree"),
-        (B.textAlign = "center"),
-        (B.fillStyle = "#ffe4c0"),
-        B.fillText(`BELEBEN · ${Math.max(0, 3 - g.coop.revive[A]).toFixed(1)} s`, o.x, o.y - 42);
-      return;
-    }
     E.ellipse(
       o.x,
       o.y + 24,
       27.2,
       14.45,
       "#d5e5ff06",
-      g.coop ? (A ? "#a9c6ee88" : "#eac57b88") : "#d5e5ff44",
+      "#d5e5ff44",
       1.2,
     );
     const i = VB(
@@ -13365,17 +12312,15 @@ class FC {
         this.player(I, C, g.character, o.walk, Math.hypot(o.vx, o.vy) > 0, o.flash > 0, o.face, o.moveBlend),
       B.restore(),
       (B.globalAlpha = 1),
-      g.character === 1 && (g.dashTime > 0 || g.dashLand > 0) && this.bodyCloud(I, C, g),
-      g.coop &&
-        ((B.font = "bold 13px Figtree"),
-        (B.textAlign = "center"),
-        (B.fillStyle = A ? "#b6cff4" : "#edce91"),
-        B.fillText(`P${A + 1}`, o.x, o.y - 69));
+      g.character === 1 && (g.dashTime > 0 || g.dashLand > 0) && this.bodyCloud(I, C, g);
   }
   render(A) {
-    if (NS_VEHICLE) vehicleAudio(this.game);
     const g = this.viewport;
     [g.x, g.y, g.width, g.height, this.mode].join(":") !== this.viewportKey && this.resize();
+    {
+      const now = performance.now();
+      this.lastRenderAt && this.updateDynScale(now - this.lastRenderAt), (this.lastRenderAt = now);
+    }
     const E = this.targetDpr;
     if (Math.abs(this.dpr - E) > 0.08) {
       if (this.pendingDpr !== E) { this.pendingDpr = E; this.pendingDprAt = performance.now(); }
@@ -13409,36 +12354,15 @@ class FC {
         return;
       }
     }
-    if (I.phase === "hub") {
-      IC(this, A), (this.frameMs = performance.now() - o);
-      return;
-    }
     let a = I.player.x,
       t = I.player.y;
-    if (I.coop) {
-      const l = I.coop
-          .snapshot()
-          .map((oA) => oA.player)
-          .filter((oA) => oA.hp > 0),
-        w = l.length ? l : I.coop.actors.map((oA) => oA.player),
-        q = w.map((oA) => oA.x),
-        m = w.map((oA) => oA.y);
-      (a = (Math.min(...q) + Math.max(...q)) / 2), (t = (Math.min(...m) + Math.max(...m)) / 2);
-      const S = this.baseZoom / this.coopFit,
-        VA = Math.min(
-          1,
-          this.w / S / (Math.max(...q) - Math.min(...q) + 380),
-          this.h / S / (Math.max(...m) - Math.min(...m) + 330),
-        );
-      this.coopFit += (V(VA, 0.5, 1) - this.coopFit) * Math.min(1, A * 4);
-    } else this.coopFit = 1;
     {
       // Saft: Kamera-Vorlauf in Laufrichtung (nur Einzelspieler), weich mit k = 4, frameraten-exakt
-      const L = I.coop || C.hp <= 0 ? 0 : (DV("saft", "vorlauf") ?? 55),
+      const L = C.hp <= 0 ? 0 : (DV("saft", "vorlauf") ?? 55),
         k = 1 - Math.exp(-A * 4);
       (this.leadX = (this.leadX || 0) + (I.input.x * L - (this.leadX || 0)) * k),
         (this.leadY = (this.leadY || 0) + (I.input.y * L - (this.leadY || 0)) * k),
-        I.coop || ((a += this.leadX), (t += this.leadY));
+        (a += this.leadX), (t += this.leadY);
     }
     const h = this.paintedPlate,
       s = h ? -h.x : I.climbState?.active ? (I.climbState.def.view ?? 1e3) : 1e3,
@@ -13474,7 +12398,6 @@ class FC {
       (i.translate(this.viewWidth / 2 - this.camX + p(-Y, Y), this.viewHeight / 2 - this.camY + p(-Y, Y)),
       this.floor(),
       this.nightGround(),
-      NS_VEHICLE && vehicleGround(this),
       this.prepareCircles(),
       !I.save.data.settings.reducedMotion && I.save.data.settings.particles > 0)
     ) {
@@ -13589,7 +12512,7 @@ class FC {
           i.restore();
       }
     }
-    if (NS_VEHICLE) vehicleTracks(this); else this.drawGhosts();
+    this.drawGhosts();
     const R = !!I.climb && I.climbState?.def.id === "down";
     for (const l of FA(I.map)) {
       if (l.kind === 5 || !l.light) continue;
@@ -13599,24 +12522,12 @@ class FC {
     }
     i.globalAlpha = 1;
     const G = [
-      ...(I.coop
-        ? I.coop
-            .snapshot()
-            .flatMap((l, w) => [
-              { y: l.player.y, draw: () => I.withActor(w, () => this.drawActor(w)) },
-              ...l.weapons
-                .filter((q) => q.id !== "turret" && q.id !== "summon")
-                .map((q) => ({
-                  y: I.withActor(w, () => I.weaponPosition(q, I.weapons.indexOf(q)).y) + 16,
-                  draw: () => I.withActor(w, () => this.heldWeapon(q, l.weapons.indexOf(q))),
-                })),
-            ])
-        : [
+      ...([
             { y: I.player.y, draw: () => this.drawActor(0) },
             ...I.weapons
               .filter((l) => l.id !== "turret" && l.id !== "summon")
               .map((l) => ({
-                y: NS_VEHICLE ? I.player.y + 1 : I.weaponPosition(l, I.weapons.indexOf(l)).y + 16,
+                y: I.weaponPosition(l, I.weapons.indexOf(l)).y + 16,
                 draw: () => this.heldWeapon(l, I.weapons.indexOf(l)),
               })),
           ]),
@@ -13638,9 +12549,7 @@ class FC {
       }
     })(1 / 0),
       I.ults.length && this.ultimates(),
-      I.coop
-        ? I.coop.snapshot().forEach((l, w) => I.withActor(w, () => this.occludedSilhouette(w)))
-        : this.occludedSilhouette(0),
+      this.occludedSilhouette(0),
       I.allCompanions.forEach((l, w) => this.companion(l.x, l.y, l.angle, w)),
       I.blades.each((l) => {
         if (l.owner) {
@@ -13738,7 +12647,7 @@ class FC {
           pop = rm ? 1 : 1 + Math.max(0, 1 - age / (l.crit ? 0.16 : 0.1)) * (l.crit ? 1.1 : 0.55),
           out = l.life < 0.18 ? 0.6 + (l.life / 0.18) * 0.4 : 1,
           w = pop * out * (l.crit ? 1.12 : 1),
-          big = Number(l.text.replace(/[^0-9]/g, "")) >= 100;
+          big = l._big ?? (l._big = Number(String(l.text).replace(/[^0-9]/g, "")) >= 100);
         (i.globalAlpha = Math.min(1, l.life * 5)),
           i.save(),
           i.translate(l.x, l.y),
@@ -13750,11 +12659,17 @@ class FC {
           (i.lineWidth = l.crit ? 5 : 3.5),
           i.strokeText(l.text, 0, 0);
         if (l.crit) {
-          const gr = i.createLinearGradient(0, -22, 0, 4);
-          gr.addColorStop(0, "#fff3c4"), gr.addColorStop(0.45, "#ffc21a"), gr.addColorStop(1, "#ff7a1a");
-          (i.fillStyle = gr), age < 0.25 && !rm && ((i.shadowColor = "#ff7a1acc"), (i.shadowBlur = 14));
+          // Leistung: Verlauf einmal anlegen und wiederverwenden, kein shadowBlur
+          let gr = this._critGr;
+          if (!gr || this._critGrCtx !== i)
+            (gr = this._critGr = i.createLinearGradient(0, -22, 0, 4)),
+              (this._critGrCtx = i),
+              gr.addColorStop(0, "#fff3c4"),
+              gr.addColorStop(0.45, "#ffc21a"),
+              gr.addColorStop(1, "#ff7a1a");
+          i.fillStyle = gr;
         } else i.fillStyle = l.color;
-        i.fillText(l.text, 0, 0), i.restore();
+        i.fillText(I18N.tr(l.text), 0, 0), i.restore();
       }),
       (i.globalAlpha = 1),
       I.save.data.settings.manual && I.input.aimActive)
@@ -13932,12 +12847,6 @@ class FC {
     return this.wsImg.complete && this.wsImg.naturalWidth ? this.wsImg : null;
   }
   // t115u: Werkstatt nach Konzept B – Werkzeugwand mit Glühbirne (flackert), NS-Stempel, Werkbank; der Held steht auf der Bank.
-  vehicleWorkshopPreview() {
-    const p=this.game.player, oldX=p.x, oldY=p.y, oldAngle=p.driveAngle;
-    try { p.x=0;p.y=0;p.driveAngle=-Math.PI/2;drawVehicle(this);
-      this.game.weapons.forEach((w,i)=>this.heldWeapon(w,i));
-    } finally {p.x=oldX;p.y=oldY;p.driveAngle=oldAngle;}
-  }
   wsNoir(img) {
     const A = this.c,
       B = this.game,
@@ -13957,10 +12866,10 @@ class FC {
         gr = A.createRadialGradient(gx, gy, 0, gx, gy, 120 * k);
       gr.addColorStop(0, "rgba(255,170,90,0.22)"), gr.addColorStop(1, "rgba(255,150,70,0)");
       A.save(), A.translate(gx, gy), A.scale(1, 0.22), A.translate(-gx, -gy), (A.fillStyle = gr), A.fillRect(gx - 130 * k, gy - 130 * k, 260 * k, 260 * k), A.restore();
-      const ch = B.coop ? (B.coop.snapshot()[B.actorIndex ?? 0]?.character ?? B.character) : B.character,
+      const ch = B.character,
         [hx, hy] = map(this.wsHX ?? 940, this.wsHY ?? 527),
         hs = (this.wsHS ?? 2.1) * k;
-      A.save(), A.translate(hx, hy), A.scale(hs, hs), NS_VEHICLE ? this.vehicleWorkshopPreview() : this.player(0, 0, ch, B.time * 0.75 + performance.now() / 1e3, !1, !1, 1), A.restore();
+      A.save(), A.translate(hx, hy), A.scale(hs, hs), this.player(0, 0, ch, B.time * 0.75 + performance.now() / 1e3, !1, !1, 1), A.restore();
     }
     const now = performance.now() / 1e3,
       F = this.wfl || (this.wfl = { next: now + 2.2 + Math.random() * 2.5, t0: -9, kind: 0 });
@@ -14047,7 +12956,7 @@ class FC {
     const benchY = (vh - img.naturalHeight * cover) / 2 + img.naturalHeight * cover * 0.78;
     A.translate(ox + 960 * k, benchY - 100 * k);
     A.scale(3.05 * k, 3.05 * k);
-    !NS_VEHICLE && this.player(0, 0, B.character,
+    this.player(0, 0, B.character,
       B.save.data.settings.reducedMotion ? 0 : B.time * 0.75,
       false, false, this.previewFace);
     A.restore();
@@ -14224,7 +13133,6 @@ class FC {
 const tB = 8,
   hB = {
     play: 0,
-    coop: 1,
     characters: 2,
     talents: 3,
     collection: 4,
@@ -14319,7 +13227,6 @@ const tB = 8,
     economy: "economy",
     home: "back",
     help: "credits",
-    coopSetup: "coop",
   },
   RC = (e) => hB[GC[e] ?? e] ?? hB.ability;
 function x(e, A = "currentColor") {
@@ -14340,7 +13247,6 @@ class wC {
         (this.screen = E === "menu" ? "home" : E), this.render();
       }),
       (g.onToast = (E) => this.toast(E)),
-      (g.onHubStation = (E) => this.openStation(E)),
       A.addEventListener("pointerdown", (E) => {
         const o = E.target.closest("[data-action]"),
           i = o?.dataset.action;
@@ -14373,16 +13279,11 @@ class wC {
   root;
   g;
   r;
-  partnerRenderer;
-  crewHeroes = [0, 1];
-  crewWeapons = ["saw", "summon"];
   arenaThumbs = new Map();
   screen = "home";
   importCandidate;
   importError = "";
   returnScreen = "home";
-  hubMenuOpen = !1;
-  hubFrom = "tor";
   charMode = "full";
   tab = "weapons";
   selectedTalent = "root";
@@ -14397,10 +13298,10 @@ class wC {
   lastTouchAction = "";
   lastTouchAt = 0;
   button(A, g, B = "secondary", E = "", o = !1) {
-    return `<button ${["fullscreen", "quit", "pause"].includes(A) ? `aria-label="${{ fullscreen: "Vollbild", quit: "Beenden", pause: "Pause" }[A]}"` : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
+    return `<button ${A === "pause" ? 'aria-label="Pause"' : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
   }
   header(A, g, B = "") {
-    return `<header class="header"><div><div class="eyebrow">NACHTSCHROTT / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
+    return `<header class="header"><div><div class="eyebrow">SCRAP BUDDIES / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
   }
   render() {
     const A = this.g;
@@ -14408,20 +13309,17 @@ class wC {
     (this.r.mode =
       [
         "home",
-        "characters",
-        "coopSetup",
+        "flow",
         "talents",
         "collection",
         "challenges",
         "stats",
-        "quit",
         "credits",
       ].includes(this.screen) ||
+      (this.screen === "tutorial" && A.phase === "menu") ||
       (this.screen === "settings" && this.returnScreen === "home")
         ? "menu"
         : "game"),
-      this.screen !== "hub" && (this.hubMenuOpen = !1),
-      (A.hubPaused = this.screen !== "hub" || this.hubMenuOpen),
       // t116u: ein einziges Design (Noir-Kreide) – alte Oberflächen B/C sind nicht mehr wählbar, gespeicherte Wahl wird ignoriert.
       Wi("a"),
       (this.r.uiTheme = "a"),
@@ -14434,14 +13332,11 @@ class wC {
       case "home":
         g = this.home();
         break;
-      case "hub":
-        g = this.hubHud();
+      case "flow":
+        g = this.flow();
         break;
-      case "coopSetup":
-        g = this.coopSetup();
-        break;
-      case "characters":
-        g = this.characters();
+      case "tutorial":
+        g = (A.phase === "menu" ? "" : this.hud()) + this.tutorial();
         break;
       case "combat":
         g = this.hud();
@@ -14483,14 +13378,6 @@ class wC {
       case "credits":
         g = this.credits();
         break;
-      case "quit":
-        g = `<section class="screen dim"><div class="quit panel" style="padding:40px"><div class="eyebrow">BIS ZUR NÄCHSTEN NACHT</div><h2 style="margin:15px 0">Feierabend.</h2><p class="muted">Dein Fortschritt ist gespeichert. Du kannst diesen Tab jetzt schließen.</p><div style="margin-top:25px">${this.button("home", "Doch noch eine Runde", "primary")}</div></div></section>`;
-        break;
-    }
-    if (["home", "pause", "victory", "defeat"].includes(this.screen)) g += `<nav class="mode-switch" aria-label="Spielversion"><a href="?mode=classic" ${!NS_VEHICLE?'aria-current="page"':''}>KLASSISCH</a><a href="?mode=vehicle" ${NS_VEHICLE?'aria-current="page"':''}>FAHRZEUGE</a></nav>`;
-    if (NS_VEHICLE) {
-      g = g.replaceAll("E: Fähigkeit", "E: Überlastung").replaceAll("WASD: laufen", "WASD: fahren").replaceAll("Links ziehen: laufen", "Links ziehen: fahren").replaceAll("Schraubenknecht bleibt stehen; Ersatz kommt automatisch.", "E: 3 Sekunden schneller fahren und feuern. 12 Sekunden Abklingzeit.").replaceAll("Ausweichsprint", "Fahrzeugboost").replaceAll("SPRINT", "BOOST").replaceAll("Sprint", "Boost").replaceAll("Bewegen", "Fahren").replaceAll("KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN", "KEIN ZEITLIMIT · BAUE DEINE SCHROTTKARRE");
-      if (this.screen === "combat") g += `<div class="vehicle-driving"><b id="vehicle-speed">MOTOR NACHT</b><span>WASD · FAHREN / LEER · BOOST / E · ÜBERLASTUNG</span></div>`;
     }
     const B = document.activeElement,
       E = B?.dataset.action,
@@ -14499,11 +13386,6 @@ class wC {
       tst = this.root.querySelector(":scope > .toast");
     ["combat", "shop"].includes(this.screen) && (g += this.acquisition()),
       (document.body.dataset.motion = A.save.data.settings.reducedMotion ? "reduced" : "full"),
-      A.coop &&
-        ["level", "shop", "mutation", "risk"].includes(this.screen) &&
-        (g =
-          `<div class="coop-turn">SPIELER ${A.actorIndex + 1} · ${J[A.character].name} IST DRAN</div>` + g),
-      (document.body.dataset.coop = A.coop && this.r.mode === "game" ? "true" : "false"),
       tst
         ? (Array.from(this.root.childNodes).forEach((n) => n !== tst && n.remove()), tst.insertAdjacentHTML("beforebegin", g))
         : (this.root.innerHTML = g),
@@ -14546,48 +13428,6 @@ class wC {
       ["combat", "level", "pause"].includes(this.screen) && this.updateHUD(!0),
       A.save.error && this.screen === "home" && this.toast(A.save.error);
   }
-  credits() {
-    const A = JSON.parse(document.getElementById("font-licenses")?.textContent || "{}"),
-      g = (B) => B.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-    return `<section class="screen dim">${this.header("Gezeichnet für die Nachtschicht.", "Credits & Lizenzen")}<div class="panel rules"><h3>Nachtschrott / Stufe 11 · Drei Gesichter</h3><p style="margin:15px 0">Alle sechs Helden samt 54 Posen stammen aus deinen bereitgestellten Sprite-Sheets. Waffen und Gegner aus den Konzepten, drei Arenaböden wurden im gewünschten Stil erzeugt. Gecachte Rastergrafik, nahtlose Ganzfiguren-Animationen, Sprint-Effekte und prozedurale Arenadetails ergänzen sie. Keine Assets aus anderen Spielen.</p><p style="margin:0 0 15px">Geräusche: echte Aufnahmen ausschließlich unter CC0 1.0 (gemeinfrei) – Kenney (kenney.nl: Impact, Sci-Fi, RPG, Interface, Casino); The Free Firearm Sound Library (Jaszczak, Nelson, Heras, Nanney); Still North Media (Medieval Weapon Impacts/Textures); StarNinjas (Sword Sound Effects); artisticdude (Swishes); Ogrebane (Monster Sound Pack); rubberduck (Creature SFX, Bang SFX, SFX Loops); yd (Factory Ambiance); JaggedStone (Dungeon Ambience); SketchMan3 (Wind Whoosh Loop), alle über OpenGameArt.org. Geschichtet und bearbeitet für dieses Spiel.</p><p style="margin:0 0 15px">Stufe 10: Levelaufstieg-, Wellen- und Magnet-Klang mit „Chimey UI Sounds“ von MouseBYTE (CC0, OpenGameArt.org). Ultis aus denselben CC0-Bibliotheken neu geschichtet. Arenaböden, Schachtböden und das Eisen-und-Messing-Menü aus CC0-Texturen von ambientCG (Lennart Demes): PavingStones150/130, Tiles138/074, DiamondPlate008C, Metal053B/047B/038/009, MetalWalkway014, Planks040, Rock051/064, Ground054, Leather037, MetalPlates013, Rust004, PaintedMetal009 – gemalt nachbearbeitet. Die 13 neuen Gegner der Nachtschicht stammen aus deinen bereitgestellten Sprite-Sheets. Nachtwiese (Gras, Spur, Pfütze) sowie Schachtboden und Gleise des Abstiegs stammen aus deinen bereitgestellten Kacheln.</p><p style="margin:0 0 15px">Effekte: fünf Explosions-, Treffer-, Poof- und Blitz-Animationen basieren auf pixelfx von Patch (MIT; Teile nach Hugo Duprez’ Sprite Fusion VFX, MIT), von uns entpixelt, umgefärbt und mit Leuchten, Licht und eigenen Partikeln erweitert. Lizenz und Hinweis: licenses/pixelfx-LICENSE.txt, pixelfx-NOTICE.md.</p><p style="margin:0 0 15px">Stufe 11: Drei schlichte Oberflächen (Werkbank, Nachtschrift, Grafit) mit einem eigens erzeugten Symbolsatz, je Design umgefärbt. Lichtgabel samt Schuss- und Treffereffekt aus deinen bereitgestellten Sheets. Ihre Klänge sind eigene Synthese (Bogenentladung, Knistern, Raumhall), geschichtet mit Tesla-Funkenaufnahmen von BMacZero (Brian MacIntosh, „Electricity Sound Effects“, CC0, OpenGameArt.org) und Kenneys Impact Sounds (CC0). Die Grubenfackeln im Abstieg basieren auf dem pixelfx-Effekt „fire/torch“ von Patch (MIT; Flamme nach Hugo Duprez’ Sprite Fusion, MIT), entpixelt und warm umgefärbt; die Säulen sind aus ambientCG Rock051 (CC0) gemalt.</p><p style="margin:0 0 15px">Der Hof: Hof, Häuser, Seilbahn, Brücke und Bach sind deine eigene gemalte Hofszene samt Ebenen (Vordergrund, Gebäude, Wasser) – 1:1 übernommen. Das Wasser fließt als aus deiner Wasserebene gebackene Schleife; die feinen Rauchfahnen aus den Kaminen nutzen Kenneys „Particle Pack“ (CC0).</p><p style="margin:0 0 15px">Der Hof bei Tag: Pollen, Blütenblätter und Staubflocken sowie das leichte Wiegen von Bäumen und Blumen entstehen zur Laufzeit aus deinem eigenen Hofbild (keine neuen Texturen). Die Ringe vor Werkstatt und Unterkunft sind eigene Malerei.</p><p style="margin:0 0 15px">Arenen: Nachtwiese und Erzgrube sind deine beiden gemalten Kampfarenen, 1:1 und in voller Auflösung übernommen. Damit auf keinem Bildschirm ein Rand entsteht, wurden sie im selben Malstil nahtlos erweitert; Felsen, Mauern und Plateaus sind direkt aus deinen Bildern ausgeschnitten.</p><p style="margin:0 0 15px">Talentbaum (Werkstatt): Hintergrund mit Spotlicht und NS-Stempel, Kreide- und Wachssiegel-Knoten, Schrotthaufen für dieses Spiel nach Konzept B erzeugt und nachbearbeitet. Klänge eigene Synthese (Kreide, Röhrenbrummen, Flackern, Siegel-Schlag, Bröseln), geschichtet mit „RPG Sounds“ von Kenney (kenney.nl, CC0 1.0, über OpenGameArt.org).</p><p style="margin:0 0 15px">Hauptmenü, Kampf-HUD und Levelaufstieg (Noir-Kreide): Menü-Hintergrund mit Schrotthaufen, Tuscherahmen, Kartenrücken, Wachssiegel und HUD-Symbole für dieses Spiel nach den eigenen Konzepten erzeugt und nachbearbeitet.</p><p style="margin:0 0 15px">Werkstatt (Noir-Kreide, Konzept B): Werkzeugwand mit Glühbirne und Werkbank, hängende Preis-Etiketten und das Klemmbrett für „Dein Build“ für dieses Spiel nach dem eigenen Konzept erzeugt und nachbearbeitet; Siegel, Stempel und Tuscherahmen aus Stufe 14.7 wiederverwendet. Klänge: dieselben CC0-Aufnahmen und eigene Synthese (Papier, Stempel, Kreide, Münzen) – keine neuen Quellen.</p><p style="margin:0 0 15px">Übrige Bildschirme (Noir-Kreide, Stufe 14.9): Einstellungen, Pause, Sammlung, Statistiken, Herausforderungen, Einsatzvorbereitung, Unterkunft, Zwei-Spieler-Vorbereitung, Hof-Menü, Dialoge und Ergebnis nutzen den Menü-Hintergrund, Tuscherahmen, Wachssiegel und NS-Stempel aus Stufe 14.7 – keine neuen Grafiken oder Klänge.</p><p style="margin:0 0 15px">Karten im Noir-Look (Stufe 15.0): Hof, Nachtwiese, Rosthof, Pumpwerk, Mondkathedrale, Kupfersternwarte, Aufstieg und Abstieg nach den eigenen Noir-Konzepten für dieses Spiel erzeugt, nahtlos nach außen erweitert und in voller Auflösung nachbearbeitet; Deckung, Ausschnitte, Wasser und Lichter daraus gebacken. Die Erzgrube bleibt unverändert.</p><p style="margin:0 0 15px">Stufe 15.5 (Waffenklang): Nagelfeger, Donnerbüchse, Nietenrepetierer, Kurbelkanone sowie Pistolen-, Schrot- und Geschützschuss aus echten Schussaufnahmen der „Free Firearm Sound Library“ (Jaszczak, Nelson, Heras, Nanney; CC0 1.0): Carl Gustav M45, Benelli Nova, Winchester Model 12, Charles Daly, Mossberg 190, PPSh, AK-47, AR-15, Walther PPQ, 1911, Ruger Mark III – je Schuss aus Knall, Körper, Raumhall und Tiefdruck geschichtet. Pumpen: „Shotgun Reload Sound effects“ von zer0_sol (CC0 1.0). Treffer, Kills, Mechanik: Kenney „Impact Sounds“ (CC0 1.0). Hülsenklirren: „Metal Impact Sounds“ von BMacZero (Brian MacIntosh, CC0 1.0). Alle über OpenGameArt.org bzw. kenney.nl; Hinweis: licenses/sfx-cc0-NOTICE.md.</p><p style="margin:0 0 15px">Musik (CC0 1.0, gemeinfrei, über OpenGameArt.org): Hof – „Quaint Town“ von neonarkade; Kampf – „Heavy Battle 1“ von MintoDog. Geschnitten, gemastert und als nahtlose Schleife kodiert.</p><p>Schriften: Sora – The Sora Project Authors (2019); Figtree – The Figtree Project Authors (2022); Barlow Condensed – The Barlow Project Authors (2017). Unverändert eingebettete WOFF2-Dateien via Fontsource, SIL Open Font License 1.1 (Lizenztexte unten und in licenses/).</p>${Object.entries(
-      A,
-    )
-      .map(
-        ([B, E]) =>
-          `<details style="margin-top:20px;border-top:1px solid #7388a344;padding-top:15px"><summary>${B} / Lizenz lesen</summary><pre style="white-space:pre-wrap;font:11px Figtree;line-height:1.7;color:#cfc6b4">${g(E)}</pre></details>`,
-      )
-      .join("")}</div></section>`;
-  }
-  home() {
-    if (NS_VEHICLE) return vehicleHome(this);
-    // t105u: Hauptmenü 1:1 nach Konzept A (Noir-Kreide). Hintergrund, Lichtkegel, Held und Glut zeichnet der Renderer (menuNoir).
-    const A = this.g,
-      g = J[A.character],
-      cp = A.save.data.checkpoint,
-      nav = [
-        ["coopSetup", "Zwei Spieler", "Ein Bildschirm · zu zweit", "coop"],
-        ["talents", "Talentbaum", `${A.save.data.points} Punkte bereit`, "talents"],
-        ["collection", "Sammlung", "Waffen & Synergien", "collection"],
-        ["challenges", "Herausforderungen", "Vier Aufträge", "challenges"],
-        ["stats", "Statistiken", "Deine Runs", "stats"],
-        ["settings", "Einstellungen", "Klang & Effekte", "settings"],
-      ];
-    return `<section class="screen home nm ${cp ? "nm-cp" : ""} ${this.nmLast ? "nm-static" : ""}" id="nm-screen"><div class="nm-stage ns-stage"><div class="nm-box"><div class="nm-tools">${this.button("fullscreen", x("fullscreen"), "nm-tool")}${this.button("quit", x("quit"), "nm-tool")}</div><div class="nm-eyebrow">NACHTSCHROTT / HAUPTMENÜ</div><h1 class="nm-title">NACHTSCHROTT</h1><i class="nm-hazard"></i><p class="nm-tag">Schrott sammeln. Nacht überstehen.</p><div class="nm-actions">${cp ? `<button class="nm-play continue-run" data-action="continueRun" data-id=""><i class="nm-tri"></i><span>Fortsetzen · Welle ${cp.wave}</span></button>` : ""}<button class="nm-play play ${cp ? "nm-alt" : ""}" data-action="enterHub" data-id=""><i class="nm-tri"></i><span>${cp ? "Neuer Lauf" : "Spielen"}</span></button></div><nav class="nm-nav">${nav.map(([a, n, s, ic]) => `<button class="nm-link" data-action="${a}" data-id="" title="${s}" aria-label="${n} · ${s}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="nm-plate"><button class="nm-arrow" data-action="preview" data-id="-1" aria-label="Vorheriger Held">‹</button><div class="nm-plate-text"><small>${g.title}</small><h3>${g.name}</h3><span class="nm-dots" aria-label="Held ${A.character + 1} von ${J.length}">${J.map((i, I) => `<i class="${I === A.character ? "on" : ""}"></i>`).join("")}</span></div><button class="nm-arrow" data-action="preview" data-id="1" aria-label="Nächster Held">›</button></div><footer class="nm-counts"><span><b>06+2</b><small>ARENEN</small></span><span><b>${String(j.length).padStart(2, "0")}</b><small>WAFFEN</small></span><span><b>04</b><small>BOSSE</small></span></footer>${this.button("credits", "Credits & Lizenzen", "nm-credits")}</div></div></section>`;
-  }
-  themeSwitch() {
-    return "";
-    const A = this.g.save.data.settings.uiTheme;
-    return `<div class="theme-switch" role="group" aria-label="Oberfläche wählen">${LA.map((g) => `<button class="theme-pill ${A === g.id ? "selected" : ""}" data-action="uiTheme" data-id="${g.id}" title="Oberfläche ${g.id.toUpperCase()}: ${g.name}" aria-pressed="${A === g.id}">${g.id.toUpperCase()}</button>`).join("")}</div>`;
-  }
-  themeChooser() {
-    return "";
-    const A = this.g.save.data.settings.uiTheme;
-    return `<section class="theme-chooser"><h3>${x("settings")}Oberfläche</h3><p class="notice">Drei schlichte Designs mit eigenem Aufbau, eigener Schrift und Farbtemperatur. Wirkt sofort in Menüs und im Kampf.</p><div class="theme-cards">${LA.map((g) => `<button class="theme-card theme-card-${g.id} ${A === g.id ? "selected" : ""}" data-action="uiTheme" data-id="${g.id}" aria-pressed="${A === g.id}"><span class="theme-mini" data-mini="${g.id}"><i class="mini-bar"></i><i class="mini-icon" style="--ix:0;--iy:2"></i><i class="mini-icon" style="--ix:1;--iy:2"></i><i class="mini-icon" style="--ix:${2 + LA.indexOf(g)};--iy:2"></i></span><b><em>${g.id.toUpperCase()}</em>${g.name}</b><small>${g.short}</small><span class="theme-desc">${g.desc}</span><span class="theme-state">${A === g.id ? "AKTIV" : "WÄHLEN"}</span></button>`).join("")}</div></section>`;
-  }
-  climbCards() {
-    const A = this.g;
-    return `<div class="section-title">SONDERMODI · ENDLOS</div><div class="map-grid climb-grid">${GA.map((g, B) => `<button class="map-card climb-card climb-${g.id} ${A.climb === B + 1 ? "selected" : ""}" data-action="climb" data-id="${B + 1}" title="${g.desc}"><span class="map-art"><img src="${Bg[g.floor]}" alt=""></span><span><b>${g.dir < 0 ? "▲" : "▼"} ${g.name}</b><small>${g.short} · ${g.desc}</small></span><i>${A.climb === B + 1 ? "●" : "○"}</i></button>`).join("")}</div>`;
-  }
   arenaThumb(A) {
     if (typeof ARKDEF < "u" && ARKDEF[A]) return ARKDEF[A].img.thumb;
     let g = this.arenaThumbs.get(A);
@@ -14616,55 +13456,12 @@ class wC {
       g
     );
   }
-  heroRoom() {
-    const A = this.g,
-      g = J[A.character];
-    return `<section class="screen character-screen character2 char-hero">${this.header("Die Schlafbaracke.", "Unterkunft · Heldenwahl")}<div class="left"><div class="section-title">WER GEHT HEUTE NACHT RAUS?</div><div class="character-grid hero-roster">${J.map((B, E) => `<button class="char-card hero-tile ${A.character === E ? "selected" : ""}" data-action="character" data-id="${E}" aria-pressed="${A.character === E}" title="${B.name} · ${B.title}"><span class="tile-portrait"><img class="portrait" src="${d.thumb("hero" + E)}" alt=""></span><b>${B.name}</b></button>`).join("")}</div><p class="notice">Dein Held läuft mit dir durch den Hof. Arena, Startwaffe und Schwierigkeit wählst du an der Brücke.</p><div class="row start-row">${this.button("back", x("play") + " Mit " + g.name + " zurück in den Hof", "primary")}</div></div><div class="character-info hero-sheet"><div class="eyebrow">${g.title}</div><h2>${g.name}</h2><p class="sub">${g.desc}</p><div class="sheet-chips">${g.perk
-      .split(" · ")
-      .map((B) => `<span class="chip">${B}</span>`)
-      .join(
-        "",
-      )}</div><div class="sheet-ability"><span class="ability-badge">${Fg(A.character)}</span><span><b>${CA[A.character].name}</b><small>${CA[A.character].desc}</small></span></div></div></section>`;
-  }
-  characters() {
-    const A = this.g,
-      g = J[A.character],
-      B = j.find((o) => o.id === A.startWeapon);
-    if (this.charMode === "hero") return this.heroRoom();
-    const E =
-      this.charMode === "run"
-        ? this.header("Raus in die Nacht.", "Die Brücke · Einsatzvorbereitung")
-        : this.header("Deine Nacht. Deine Regeln.", "Einsatzvorbereitung");
-    return `<section class="screen character-screen character2 ${this.charMode === "run" ? "char-run" : ""}">${E}<div class="left"><div class="section-title">01 / WÄHLE DEINEN HELDEN</div><div class="character-grid hero-roster">${J.map((o, i) => `<button class="char-card hero-tile ${A.character === i ? "selected" : ""}" data-action="character" data-id="${i}" aria-pressed="${A.character === i}" title="${o.name} · ${o.title}"><span class="tile-portrait"><img class="portrait" src="${d.thumb("hero" + i)}" alt=""></span><b>${o.name}</b></button>`).join("")}</div><div class="section-title">02 / WÄHLE DEINE ARENA</div><div class="map-grid">${IA.map((o, i) => `<button class="map-card ${A.map === i && !A.climb ? "selected" : ""} map-${i}" data-action="map" data-id="${i}" title="${o.desc}"><span class="map-art"><img src="${this.arenaThumb(i)}" alt=""></span><span><b>${o.name}</b><small>${o.mechanic}</small></span><i>${A.map === i && !A.climb ? "●" : "○"}</i></button>`).join("")}</div>${this.climbCards()}<div class="section-title">03 / DEINE ERSTE WAFFE <span>1 / 6 PLÄTZE</span></div><div class="loadout">${j.map((o) => `<button class="weapon-choice ${A.startWeapon === o.id ? "selected" : ""}" data-action="startWeapon" data-id="${o.id}" title="${o.desc}">${x(o.id, o.color)}<span><b>${o.name}</b><small>${o.tag.split(" · ")[0]}</small></span></button>`).join("")}</div><div class="weapon-description"><b>${B.name}</b><p>${B.desc}</p></div><p class="notice">20 Wellen mit Werkstattpausen · Elite in 5/10/15 · Abschlussboss in 20.<br>Schrottsturm in 4/8/12/16: Die sichere Fläche schrumpft vorübergehend. Rot verletzt nur Spieler, Gegner sind immun. Drei Sekunden Vorwarnung.</p>${this.difficultySelect()}${A.save.data.checkpoint ? '<p class="notice">Ein neuer Lauf ersetzt deinen gespeicherten Wellenbeginn.</p>' : ""}<div class="row start-row">${this.button("start", x("play") + " Rein in die Nacht · " + gA[A.difficulty].name, "primary")}${this.button("talents", x("talents") + A.save.data.points + " Talentpunkte", "secondary")}</div></div><div class="character-info hero-sheet"><div class="eyebrow">${g.title}</div><h2>${g.name}</h2><p class="sub">${g.desc}</p><div class="sheet-chips">${g.perk
-      .split(" · ")
-      .map((o) => `<span class="chip">${o}</span>`)
-      .join(
-        "",
-      )}</div><div class="sheet-ability"><span class="ability-badge">${Fg(A.character)}</span><span><b>${CA[A.character].name}</b><small>${CA[A.character].desc}</small></span></div><span class="pill">${A.climb ? GA[A.climb - 1].name + " · endlos · Endgegner alle 10 Wellen" : IA[A.map].name + " · 20 Wellen · Elite 5/10/15 · Boss 20"}</span></div></section>`;
-  }
-  coopSetup() {
-    const A = this.g,
-      g = Math.min(...this.crewHeroes.map((B) => A.maxDifficulty(B)));
-    return `<section class="screen dim coop-setup">${this.header("Gemeinsam durch die Nacht.", "Zwei Spieler · ein Bildschirm, eine Kamera")}<div class="coop-crew">${[0, 1].map((B) => `<section class="panel crew-player"><div class="eyebrow">SPIELER ${B + 1} · ${B ? "PFEILTASTEN / IJKL · O / RECHTE UMSCHALT: SPRINT · U: FÄHIGKEIT" : "WASD · LEER: SPRINT · E: FÄHIGKEIT"}</div><h3>Dein Held. Dein Arsenal.</h3><div class="character-grid">${J.map((E, o) => `<button class="char-card ${this.crewHeroes[B] === o ? "selected" : ""}" data-action="coopHero" data-id="${B}:${o}"><img class="portrait" src="${d.thumb("hero" + o)}" alt=""><b>${E.name}</b></button>`).join("")}</div><p class="notice crew-identity"><b>${J[this.crewHeroes[B]].name}</b> · ${J[this.crewHeroes[B]].perk}<br>${CA[this.crewHeroes[B]].name}: ${CA[this.crewHeroes[B]].desc}</p><div class="section-title">STARTWAFFE</div><div class="crew-weapons">${j.map((E) => `<button class="weapon-choice ${this.crewWeapons[B] === E.id ? "selected" : ""}" data-action="coopWeapon" data-id="${B}:${E.id}" title="${E.desc}">${x(E.id)}<small>${E.name}</small></button>`).join("")}</div><p class="notice">${j.find((E) => E.id === this.crewWeapons[B]).desc}</p></section>`).join("")}</div><div class="coop-options panel"><div><div class="section-title">GEMEINSAME ARENA</div><div class="row wrap">${IA.map((B, E) => this.button("map", B.name, "secondary compact " + (A.map === E && !A.climb ? "selected" : ""), String(E))).join("")}${GA.map((B, E) => this.button("climb", B.name + " · endlos", "secondary compact climb-button " + (A.climb === E + 1 ? "selected" : ""), String(E + 1))).join("")}</div><div class="row wrap crew-difficulty">${gA.map((B, E) => this.button("coopDifficulty", B.name + (E > g ? " · gesperrt" : ""), "secondary compact " + (A.difficulty === E ? "selected" : ""), String(E), E > g)).join("")}</div></div><div><p>Getrennte LP, Waffen, EP und Werkstätten. Zum Wiederbeleben <b>3 Sekunden</b> beim Partner bleiben. Erst wenn beide fallen, endet die Nacht. Zwei Controller werden unterstützt. Auf Touch: ein gemeinsames Bild – Spieler 1 steuert mit dem linken Stick, Spieler 2 mit dem rechten, jeder mit eigenen Aktionstasten.</p><p class="notice">Gemeinsame Läufe gelten für diese Sitzung; Wellen-Fortsetzen ist derzeit im Solomodus verfügbar. ${A.save.data.checkpoint ? "Ein neuer Lauf ersetzt den gespeicherten Sololauf." : ""}</p><div class="row wrap coop-start-row">${this.button("startCoop", "Zwei Spieler · gemeinsam starten →", "primary")}${this.returnScreen === "hub" ? "" : this.button("coopHub", "Zu zweit in den Hof", "secondary")}</div></div></div></section>`;
-  }
   nhSlots(W, owner = "") {
     return `<div class="hotbar nh-slots">${Array.from({ length: 6 }, (g, B) => {
       const E = W[B];
       return `<div class="slot nh-slot ${E ? "lv" + E.tier : "empty"} ${E?.mutation ? "mutated" : ""}" ${owner === "" ? `data-weapon-slot="${B}"` : ""} data-hs="${owner}:${B}" style="--rarity:${SA[E?.tier || 1]}" title="${E ? j.find((o) => o.id === E.id).name + " · Stufe " + iA[E.tier] : "Freier Waffenplatz"}">${E ? x(E.id) : "<small>+</small>"}<span>${E ? iA[E.tier] : ""}</span>${E ? `<em class="nh-lv">${iA[E.tier]}</em>` : ""}${E?.id === "crank" ? '<i class="nh-heat" aria-hidden="true"><b></b></i>' : ""}${E?.id === "turret" && owner === "" ? '<b class="ground-tag">AUTO</b>' : ""}</div>`;
     }).join("")}</div>`;
   }
-  coopHud() {
-    // t105u: Koop-HUD im Noir-Kreide-Stil des Kampf-HUD (P1 links, P2 rechts gespiegelt, Welle mittig).
-    const A = this.g,
-      S = A.coop.snapshot();
-    return `<div class="hud nh nh-coop coop-hud" id="hud"><i class="nh-ink" aria-hidden="true"></i>${S.map(
-      (B, E) =>
-        `<section class="nh-pane nh-p${E}"><div class="nh-corner"><div class="nh-panel nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="coop-hp-${E}"></b><span class="nh-lvl" id="coop-level-${E}"></span></div><div class="nh-bar nh-red"><i id="coop-hpbar-${E}"></i></div><div class="nh-r2"><span>P${E + 1} · ${J[B.character].name.toUpperCase()}</span><span class="nh-cmoney"><i class="nsi" style="--i:1"></i><b id="coop-money-${E}"></b></span></div><div class="nh-bar nh-cream"><i id="coop-xpbar-${E}"></i></div><small id="coop-xp-${E}" class="nh-cxp"></small></div>${this.nhSlots(B.weapons, E)}</div><div class="coop-edge nh-edge" id="coop-edge-${E}" hidden><i>➤</i> <b>BOSS</b></div><div class="coop-partner nh-edge" id="coop-partner-${E}" hidden><i>➤</i> <b>PARTNER</b></div><div class="coop-down nh-panel nh-down" id="coop-down-${E}" hidden></div><div class="ability-dock nh-dock"><button class="ability-button nh-ab" data-action="dash" data-id="${E}" aria-label="Spieler ${E + 1}: Ausweichsprint"><i class="nsi" style="--i:2"></i><span id="coop-dash-${E}"></span><kbd>${E ? "O" : "LEER"}</kbd></button><button class="ability-button nh-ab" data-action="ability" data-id="${E}" aria-label="Spieler ${E + 1}: Fähigkeit">${Fg(B.character)}<span id="coop-ability-${E}"></span><kbd>${E ? "U" : "E"}</kbd></button></div><div class="coop-help nh-help">${E ? "PFEILE / IJKL" : "WASD"} · NAH AM PARTNER: BELEBEN</div><div class="coop-boss nh-panel nh-boss" id="coop-boss-${E}" hidden><span id="coop-bossname-${E}"></span><div class="nh-bar nh-red"><i id="coop-bossbar-${E}"></i></div></div></section>`,
-    ).join(
-      "",
-    )}<div class="nh-tc coop-wave"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div class="nh-wave">WELLE ${String(A.wave).padStart(2, "0")} / ${A.endless ? "∞" : 20}</div><strong class="nh-time" id="coop-time-0"></strong><b id="coop-time-1" hidden></b>${A.climb ? `<small class="nh-climb"><span class="coop-climb">${A.climbState.def.unit} ${A.climbState.metres} m</span></small>` : ""}</div><div class="coop-pause nh-cpause">${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div></div>`;
-  }
-  // t138: HUD-Slots – Aufstiegs-Animation + Gatling-Hitzebalken
   slotSync(W, owner) {
     const now = performance.now();
     for (let Y = 0; Y < W.length; Y++) {
@@ -14678,116 +13475,10 @@ class wC {
       }
     }
   }
-  updateCoopHUD() {
-    const A = this.g,
-      g = A.coop.snapshot(),
-      B = A.enemies.objects.find((I) => I.active && I.type >= 8),
-      E = Math.max(0, Math.ceil(A.waveLength - A.waveTime)),
-      o = (I, C) => {
-        const Q = document.getElementById(I);
-        Q && (Q.textContent = C);
-      },
-      i = (I, C) => {
-        const Q = document.getElementById(I);
-        Q && (Q.style.width = V(C * 100, 0, 100) + "%");
-      };
-    g.forEach((I, C) => {
-      this.slotSync(I.weapons, C),
-      o(`coop-level-${C}`, `STUFE ${I.level}`),
-        o(`coop-hp-${C}`, `${Math.ceil(I.player.hp)} / ${Math.ceil(I.stats.hp)} LP`),
-        o(`coop-money-${C}`, String(Math.floor(I.money))),
-        i(`coop-hpbar-${C}`, I.player.hp / I.stats.hp),
-        i(`coop-xpbar-${C}`, I.xp / I.xpNeed),
-        o(
-          `coop-xp-${C}`,
-          `${Math.floor(I.xp)} / ${I.xpNeed} EP · Reichweite ${Math.round(I.stats.range * 100)} %`,
-        ),
-        o(`coop-time-${C}`, A.wave >= 20 && !A.bossDead && A.waveTime >= A.waveLength ? "BOSS" : String(E)),
-        o(`coop-dash-${C}`, I.dashCharges ? "SPRINT" : I.dashRecharge.toFixed(1) + " s"),
-        o(`coop-ability-${C}`, I.abilityCd ? Math.ceil(I.abilityCd) + " s" : "BEREIT");
-      const Q = document.getElementById(`coop-down-${C}`);
-      Q &&
-        ((Q.hidden = I.player.hp > 0),
-        I.player.hp <= 0 &&
-          (Q.textContent = `AM BODEN · Partner muss 3 s in der Nähe bleiben · ${A.coop.revive[C].toFixed(1)} / 3 s`));
-      for (const h of ["dash", "ability"]) {
-        const s = this.root.querySelector(`[data-action=${h}][data-id="${C}"]`);
-        s &&
-          ((s.disabled = I.player.hp <= 0),
-          s.classList.toggle("on-cooldown", h === "dash" ? !I.dashCharges : I.abilityCd > 0));
-      }
-      const a = C ? this.partnerRenderer : this.r;
-      if (a)
-        for (const [h, s] of [
-          ["edge", B],
-          ["partner", g[1 - C].player],
-        ]) {
-          const U = document.getElementById(`coop-${h}-${C}`);
-          if (!U) continue;
-          const M = (s?.x ?? 0) - a.camX,
-            r = (s?.y ?? 0) - a.camY,
-            Y = Math.abs(M) > a.viewWidth * 0.46 || Math.abs(r) > a.viewHeight * 0.44;
-          if (((U.hidden = !s || !Y), !U.hidden)) {
-            const c = Math.atan2(r, M);
-            (U.style.left = 50 + Math.cos(c) * 42 + "%"),
-              (U.style.top = 50 + Math.sin(c) * 22 + "%"),
-              U.style.setProperty("--angle", c + "rad"),
-              h === "partner" &&
-                (U.querySelector("b").textContent = g[1 - C].player.hp <= 0 ? "BELEBEN" : "PARTNER");
-          }
-        }
-      const t = document.getElementById(`coop-boss-${C}`);
-      t && (t.hidden = !B),
-        B &&
-          (o(`coop-bossname-${C}`, `${z[B.type].name} · PHASE ${Math.max(1, B.state)}`),
-          i(`coop-bossbar-${C}`, B.hp / B.maxHp));
-    });
-  }
-  difficultySelect() {
-    const A = this.g,
-      g = gA[this.difficultyInfo],
-      B = this.difficultyInfo > A.maxDifficulty(),
-      E = [
-        ["hp", "Gegner-LP", `+${rA(g.hp)} %`],
-        ["damage", "Gegnerschaden", `+${rA(g.damage)} %`],
-        ["speed", "Gegnertempo", `+${rA(g.speed)} %`],
-        ["challenges", "Spawn-Dichte", `+${rA(g.density)} % + Formationen`],
-        ["armor", "Elitechance", `×${g.elites.toLocaleString("de-DE")} · spät +35 %`],
-        ["challenges", "Boss-LP", `+${rA(g.bossHp)} %`],
-        ["regen", "Heilwirkung", `${Math.round(g.healing * 100)} %`],
-        ["economy", "Schrottertrag", `${Math.round(g.economy * 100)} %`],
-        ["economy", "Kauf-/Würfelpreise", `+${rA(g.prices)} %`],
-        ["hp", "Wellenheilung", `${Math.round(g.waveHeal * 100)} % max. LP`],
-        ["map", "Zange / Ring", `frühestens alle ${g.formationInterval} Sek. ab Welle 4`],
-        [
-          "ability",
-          "Boss-Zusatzmuster",
-          ["Zange / Fächer / Sichel", "+ verzögerter Mittelschlag", "+ gestaffelte Nachbeben"][
-            this.difficultyInfo
-          ],
-        ],
-      ];
-    return (
-      E.push(
-        ["economy", "Beutevorrat / Welle", `${g.scrapBase} + ${g.scrapPerWave} × Welle Schrott`],
-        ["pickup", "EP-Vorrat / Welle", `${g.xpBase} + ${g.xpPerWave} × Welle EP`],
-      ),
-      `<section class="difficulty-select"><div class="section-title">04 / WIE VIEL NACHT? <span>${gA[A.difficulty].name.toUpperCase()} GEWÄHLT</span></div><div class="difficulty-options">${gA.map((o, i) => `<button data-action="difficulty" data-id="${i}" class="difficulty-card ${A.difficulty === i ? "selected" : ""} ${this.difficultyInfo === i ? "viewing" : ""} ${i > A.maxDifficulty() ? "locked" : ""}" style="--difficulty-color:${o.color}" aria-pressed="${A.difficulty === i}"><span>${x(i === 0 ? "challenges" : i === 1 ? "damage" : "ability", o.color)}<b>${o.name}</b></span><small>${i > A.maxDifficulty() ? "GESPERRT · DETAILS ANSEHEN" : A.difficulty === i ? "FÜR DEN RUN GEWÄHLT" : "AUSWÄHLEN"}</small></button>`).join("")}</div><details class="difficulty-details" ${B ? "open" : ""} style="--difficulty-color:${g.color}"><summary>MODIFIKATOREN <span>+${rA(g.hp)} % LP · +${rA(g.speed)} % Tempo · +${rA(g.density)} % Gegner · ${Math.round(g.healing * 100)} % Heilwirkung</span></summary><div class="difficulty-title"><b>${g.name} · ${g.subtitle}</b><span>${B ? `Erst ${gA[this.difficultyInfo - 1].name} mit ${J[A.character].name} gewinnen.` : "Telegraphen bleiben unverändert lang. Kein Gegner erscheint direkt auf dir."}</span></div><div class="difficulty-modifiers">${E.map(([o, i, I]) => `<div>${x(o)}<span>${i}</span><b>${I}</b></div>`).join("")}</div><p>Werte relativ zur ursprünglichen Basis, zusätzlich zur Wellenskalierung. Schwer/Albtraum: Gegnerwerte wachsen von Normal (Welle 1) bis zu diesen Werten (Welle 8), damit Startwaffen fair bleiben. Beutevorrat vor Ertragsfaktor; Bossbeute zusätzlich. Heilung außer Startleben/Max-LP-Zuwachs. Zangen und Ringe lassen einen Fluchtkorridor offen.</p></details></section>`
-    );
-  }
-  difficultyRecords() {
-    const A = this.g.save.data;
-    return `<div class="difficulty-records">${J.map((g, B) => {
-      const E = Qg(A.difficultyClears, B);
-      return `<div class="panel"><img src="${d.thumb("hero" + B)}" alt=""><span><b>${g.name}</b><small>HÖCHSTER GEMEISTERTER GRAD</small><strong style="color:${E >= 0 ? gA[E].color : "#8f887c"}">${E >= 0 ? gA[E].name : "Noch keiner"}</strong><small>${E === 2 ? "Alle Grade freigeschaltet" : gA[Math.min(2, E + 1)].name + " spielbar"}</small></span></div>`;
-    }).join("")}</div>`;
-  }
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return A.coop
-      ? this.coopHud()
-      : `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}${this.button("fullscreen", x("fullscreen"), "pause-btn fullscreen-btn nh-round nh-fs")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${NS_VEHICLE ? "Überlastung" : CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div>${!A.save.data.tutorialSeen && A.wave <= 2 && this.screen === "combat" ? `<aside class="onboarding nh-panel nh-guide"><strong>DEINE ERSTE NACHT</strong><p>${A.mobile ? "Links ziehen: laufen. Rechts: Sprint & Fähigkeit." : "WASD: laufen · LEER: Sprint · E: Fähigkeit."}<br>Angriffe zielen automatisch. Schrott & EP einsammeln.<br><b>ROT + ! = GEFAHR.</b> Seitlich ausweichen.<br>Schraubenknecht bleibt stehen; Ersatz kommt automatisch.</p>${this.button("dismissGuide", "Verstanden ✓", "nh-guidebtn")}</aside>` : ""}<div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -14831,7 +13522,7 @@ class wC {
         ["combat", "shop"].includes(this.screen) &&
         B?.dataset.serial !== String(g.serial) &&
         (B?.remove(), this.root.insertAdjacentHTML("beforeend", this.acquisition())),
-      (this.screen === "combat" || A) && !this.g.coop && this.hudBars(this.g),
+      (this.screen === "combat" || A) && this.hudBars(this.g),
       (this.screen !== "combat" && !A) || (!A && performance.now() - this.lastHud < 65))
     )
       return;
@@ -14852,15 +13543,11 @@ class wC {
       eventLabel.hidden = !msg;
       if (eventLabel.textContent !== msg) eventLabel.textContent = msg;
     }
-    if (E.coop) {
-      this.updateCoopHUD();
-      return;
-    }
+    // Leistung: Text nur schreiben, wenn er sich geändert hat (kein unnötiges Layout pro Bild)
     const o = (Y, c) => {
       const R = document.getElementById(Y);
-      R && (R.textContent = c);
+      R && R.__t !== c && ((R.__t = c), (R.textContent = c));
     };
-    if (NS_VEHICLE) o("vehicle-speed", (E.overdrive > 0 ? "ÜBERLASTUNG · " : "TEMPO · ") + Math.round((E.player.driveSpeed || 0) * .16));
     E.weapons.forEach((Y, c) => {
       if (Y.id !== "turret") return;
       const R = this.root.querySelector(`[data-weapon-slot="${c}"] .ground-tag`);
@@ -14879,9 +13566,9 @@ class wC {
     const i = document.getElementById("hud");
     // Saft: --hp/--xp/--dash/--ult schreibt jetzt hudBars() jedes Bild
     i && i.classList.toggle("hp-low", E.player.hp / E.stats.hp < 0.3),
-      o("level-text", `STUFE ${E.level}`),
-      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed} EP`),
-      o("wave-text", `WELLE ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
+      o("level-text", `${L("LEVEL", "STUFE")} ${E.level}`),
+      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed}`),
+      o("wave-text", `${L("WAVE", "WELLE")} ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
       E.climb &&
         o(
           "climb-text",
@@ -14897,8 +13584,9 @@ class wC {
     }
     {
       // Game Feel: HUD reagiert auf Ereignisse
+      // Leistung: Animation ohne erzwungenes Layout (offsetWidth) neu starten – Klasse im nächsten Bild wieder setzen
       const bump = (el, cls) => {
-          el && (el.classList.remove(cls), void el.offsetWidth, el.classList.add(cls));
+          el && (el.classList.remove(cls), requestAnimationFrame(() => el.classList.add(cls)));
         },
         hud = document.getElementById("hud");
       if (A) this.feelMoney = this.displayMoney;
@@ -14933,17 +13621,17 @@ class wC {
       E.dashCharges > 0
         ? E.dashMax > 1
           ? E.dashCharges + " / " + E.dashMax
-          : NS_VEHICLE ? "BOOST" : "SPRINT"
+          : L("DASH", "SPRINT")
         : E.dashRecharge.toFixed(1) + " s",
     ),
-      o("ability-text", NS_VEHICLE && E.overdrive > 0 ? "VOLLGAS" : E.abilityCd > 0 ? Math.ceil(E.abilityCd) + " s" : NS_VEHICLE ? "TURBO" : "BEREIT"),
+      o("ability-text", E.abilityCd > 0 ? Math.ceil(E.abilityCd) + " s" : L("READY", "BEREIT")),
       t && t.classList.toggle("on-cooldown", E.dashCharges === 0),
       h && h.classList.toggle("on-cooldown", E.abilityCd > 0);
     const s = document.getElementById("streak-panel");
     s &&
       ((s.hidden = E.killStreak < 5),
       o("streak-count", String(E.killStreak).padStart(2, "0")),
-      (document.getElementById("streak-bar").style.width = (E.streakTime / 2.6) * 100 + "%"));
+      ((sb, w) => sb && sb.__w !== w && ((sb.__w = w), (sb.style.width = w + "%")))(document.getElementById("streak-bar"), Math.round((E.streakTime / 2.6) * 100)));
     this.slotSync(E.weapons, "");
     const U = E.enemies.objects.find((Y) => Y.active && Y.type >= 8),
       M = document.getElementById("boss-panel");
@@ -14960,8 +13648,9 @@ class wC {
               : U.bossMode === 4 ? "SPEZIALANGRIFF · PANZERUNG AKTIV" : "PANZERUNG · −25 % TREFFERSCHADEN",
         ),
         o("boss-phase", "PHASE " + Math.max(1, U.state) + " / 3 · " + ["", "AUFTAKT", "ESKALATION", "ÜBERLASTUNG"][Math.max(1, U.state)]);
-      const Y = document.getElementById("boss-hp");
-      Y && (Y.style.width = Math.max(0, (U.hp / U.maxHp) * 100) + "%");
+      const Y = document.getElementById("boss-hp"),
+        bw = Math.round(Math.max(0, (U.hp / U.maxHp) * 1e3)) / 10;
+      Y && Y.__w !== bw && ((Y.__w = bw), (Y.style.width = bw + "%"));
     }
     const r = document.getElementById("boss-edge");
     if (r && ((r.hidden = !0), U)) {
@@ -14969,16 +13658,19 @@ class wC {
         c = (U.x - Y.camX) * Y.scale * Y.cameraZoom,
         R = (U.y - Y.camY) * Y.scale * Y.cameraZoom;
       if (Math.abs(c) > innerWidth / 2 - 25 || Math.abs(R) > innerHeight / 2 - 25) {
+        const now = performance.now(),
+          bc = this._bossEdge && now - this._bossEdge.t < 500 && this._bossEdge.root === r ? this._bossEdge : null;
         const G = (q) =>
             Array.from(this.root.querySelectorAll(q))
               .filter((m) => !m.hidden)
               .map((m) => m.getBoundingClientRect())
               .filter((m) => m.width > 0 && m.height > 0),
-          n = Math.max(100, ...G(".nh-tl,.wave-block,.hud-right,#boss-panel").map((q) => q.bottom)) + 26,
-          D = Math.min(innerHeight - 40, ...G(".nh-dock,#dash-button,#ability-button").map((q) => q.top)) - 26,
+          n = bc ? bc.n : Math.max(100, ...G(".nh-tl,.wave-block,.hud-right,#boss-panel").map((q) => q.bottom)) + 26,
+          D = bc ? bc.D : Math.min(innerHeight - 40, ...G(".nh-dock,#dash-button,#ability-button").map((q) => q.top)) - 26,
           k = innerWidth / 2,
           l = (n + D) / 2,
           w = Math.min((k - 28) / Math.max(1, Math.abs(c)), (D - n) / 2 / Math.max(1, Math.abs(R)));
+        bc || (this._bossEdge = { t: now, n, D, root: r }),
         (r.hidden = D <= n + 24),
           (r.style.left = k + c * w + "px"),
           (r.style.top = l + R * w + "px"),
@@ -15143,8 +13835,8 @@ class wC {
           : tab === "s"
             ? `<div class="nw-cols nw-tabbody">${all.map(st).join("")}</div>`
             : `<div class="nw-slots">${slots}</div><div class="nw-wax-row">${wax || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div>`;
-    const next = A.coop ? (A.actorIndex === 0 ? "BEREIT · WEITER ZU SPIELER 2" : `GEMEINSAM IN WELLE ${A.wave + 1}`) : `LOS · WELLE ${A.wave + 1} ▸`;
-    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box">${A.coop ? `<div class="nw-eyebrow">SPIELER ${(A.actorIndex ?? 0) + 1}</div>` : ""}<h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, A.coop ? "nw-next nw-long" : "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
+    const next = `LOS · WELLE ${A.wave + 1} ▸`;
+    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box"><h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
       this.wsBuildOpen
         ? `<div class="nw-sheet" role="dialog" aria-label="Dein Build"><h4>DEIN BUILD · ALLE WERTE</h4><div class="nw-cols">${all.map(st).join("")}</div><h5>GEGENSTÄNDE <small>ANTIPPEN: EIN EXEMPLAR VERKAUFEN</small></h5><div class="nw-items">${items || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div><p class="nw-note">Doppelte Waffe = mindestens +1 Stufe, maximal IV. ${Math.round(A.rules.waveHeal * 100)} % Wellenheilung · Mutationen bleiben erhalten.<br>Mutationen ab III: Schraubenknecht ≥140 % Technik · Lichtgabel ≥2 Blitzsprünge</p>${this.button("wsBuild", "SCHLIESSEN ×", "nw-close")}</div>`
         : ""
@@ -15203,42 +13895,6 @@ class wC {
       requestAnimationFrame(step);
     } else m && (m.textContent = String(to));
     this.wsWas = "shop";
-  }
-  pause() {
-    return `<div class="modal-wrap pause-wrap"><div class="modal narrow panel pause-modal"><div class="eyebrow">ATME KURZ DURCH</div><h2>Die Nacht pausiert.</h2><p class="sub">Welle ${this.g.wave} · Stufe ${this.g.level}</p><div class="menu-buttons">${this.button("resume", "Weiterkämpfen", "primary")}${this.button("settings", "Einstellungen")}${this.button("help", "Steuerung & Regeln")}${this.button("abandon", "Run beenden", "danger")}</div><p class="notice">${this.g.coop ? "Gemeinsamer Lauf: diese Sitzung. P1 WASD / LEER / E · P2 Pfeile oder IJKL / O / U. Zum Beleben 3 Sekunden beim Partner bleiben." : "Wellenbeginn automatisch gesichert. Nach Neuladen im Hauptmenü fortsetzen; Fortschritt seit Wellenbeginn entfällt."} ESC / Controller B setzt fort.</p></div></div>`;
-  }
-  settings() {
-    const A = this.g.save.data.settings,
-      pct = (k) => Math.round(Number(A[k]) * 100),
-      slider = (k, l, h = "", o = 0, i = 100) => `<label class="setting set-row"><span class="set-l">${l}${h ? `<small>${h}</small>` : ""}</span><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" aria-label="${l}"><output>${pct(k)} %</output></label>`,
-      toggle = (k, l, h = "") => `<label class="setting set-row set-toggle"><span class="set-l">${l}${h ? `<small>${h}</small>` : ""}</span><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><span class="set-sw" aria-hidden="true"></span></label>`,
-      group = (id, n, title, body) => `<section class="set-group" id="set-${id}" aria-labelledby="set-${id}-h"><h3 id="set-${id}-h"><small>${n}</small>${title}</h3>${body}</section>`;
-    return `<section class="screen dim settings-screen set-v2">${this.header("Einstellungen", "Allgemein")}<div class="settings panel set-grid"><div class="set-col">${group(
-      "klang",
-      "01",
-      "Klang",
-      slider("master", "Gesamtlautstärke") + slider("sfx", "Effekte") + slider("music", "Musik") + slider("uiVolume", "Menütöne", "Klicks und Hinweise") + toggle("muteUnfocused", "Im Hintergrund stumm", "Wenn das Spiel nicht im Vordergrund ist") + `<div class="set-row set-act"><span class="set-l">Klangprobe</span>${this.button("soundtest", "♪ Sammelton", "secondary compact")}</div>`,
-    )}${group(
-      "hilfen",
-      "04",
-      "Spielhilfen",
-      toggle("numbers", "Schadenszahlen") + toggle("manual", "Manuelles Zielen", "Maus oder rechter Stick · Q / Controller Y schaltet um") + toggle("dangerContrast", "Gefahren deutlich", "Hoher Kontrast & Muster bei Gegnerangriffen"),
-    )}</div><div class="set-col">${group(
-      "bild",
-      "02",
-      "Bild & Kamera",
-      slider("cameraZoom", "Kamera-Zoom", "60 % Übersicht · 75 % Standard · 120 % näher", 60, 120) + `<div class="set-row set-seg set-ui"><span class="set-l">UI-Größe<small>Auto passt alles ins Fenster · über 100 % wächst nur das Kampf-HUD (TV/Sofa), Menüs bleiben fenstergroß</small></span><div class="row">${["auto", 0.8, 0.9, 1, 1.1, 1.25, 1.5].map((v) => this.button("uiScale", v === "auto" ? "Auto" : Math.round(v * 100) + " %", "secondary compact " + (A.uiScale === v || (v === "auto" && typeof A.uiScale != "number") ? "selected" : ""), String(v))).join("")}</div></div><div class="set-row set-seg set-ui set-rand"><span class="set-l">Bildrand (TV-Overscan)<small>Schneidet dein Fernseher den Rand ab? Dann Rand vergrößern</small></span><div class="row">${[0, 0.02, 0.04, 0.06, 0.08, 0.1].map((v) => this.button("overscan", v ? Math.round(v * 100) + " %" : "Aus", "secondary compact " + (Math.abs((Number(A.overscan) || 0) - v) < 0.005 ? "selected" : ""), String(v))).join("")}</div></div><div class="quality-setting set-row set-seg"><span class="set-l">Darstellungsqualität<small>Leistung hilft auf älteren Geräten</small></span><div class="row">${["auto", "high", "low"].map((B, E) => this.button("quality", ["Auto", "Hoch", "Leistung"][E], "secondary compact " + (A.quality === B ? "selected" : ""), B)).join("")}</div></div>`,
-    )}${group(
-      "effekte",
-      "03",
-      "Effekte",
-      slider("shake", "Bildschirmerschütterung") + slider("flashes", "Trefferblitze") + slider("particles", "Partikel") + toggle("reducedMotion", "Reduzierte Bewegung", "Weniger Wackeln, Blitze und Partikel"),
-    )}</div>${group(
-      "stand",
-      "05",
-      "Spielstand",
-      `<p class="set-note">Wird automatisch lokal gesichert. Fortsetzen startet am letzten Wellenbeginn. Import ersetzt den Fortschritt und geht nur im Hauptmenü.</p><div class="row save-actions">${this.button("exportSave", "Sicherung exportieren", "secondary compact")}${this.button("importSave", "Sicherung importieren", "secondary compact", "", this.returnScreen !== "home")}${this.button("showGuide", "Kurzanleitung", "secondary compact")}</div>${this.importError ? `<p class="notice danger-text" role="alert">${this.importError}</p>` : ""}${this.importCandidate ? `<div class="import-preview panel" role="alert"><b>Sicherung wirklich übernehmen?</b><p>${this.importCandidate.points} Talentpunkte · ${this.importCandidate.history.length} gespeicherte Runs. Der bisherige Spielstand wird ersetzt.</p><div class="row">${this.button("confirmImport", "Übernehmen", "danger compact")}${this.button("cancelImport", "Abbrechen", "secondary compact")}</div></div>` : ""}`,
-    )}<p class="set-foot">Alles wird sofort gespeichert. Gegner-Warnungen bleiben immer sichtbar, kein großflächiges Flackern.</p></div></section>`;
   }
   setting(A) {
     const g = A.dataset.setting;
@@ -15357,7 +14013,7 @@ class wC {
       .join("");
     const labels = L.rows.map((r, i) => `<div class="tb-rowlabel${r.name.length > 12 ? " tb-long" : ""}" style="--y:${L.Y[i]}px;--py:${L.PY[i] - 44}px;--d:${(0.15 + i * 0.12).toFixed(2)}s">${r.name}</div>`).join("");
     const gear = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 1.5h3.4l.5 2.6a8.3 8.3 0 0 1 2.1.9l2.2-1.5 2.4 2.4-1.5 2.2c.4.7.7 1.4.9 2.1l2.6.5v3.4l-2.6.5a8.3 8.3 0 0 1-.9 2.1l1.5 2.2-2.4 2.4-2.2-1.5a8.3 8.3 0 0 1-2.1.9l-.5 2.6h-3.4l-.5-2.6a8.3 8.3 0 0 1-2.1-.9l-2.2 1.5-2.4-2.4 1.5-2.2a8.3 8.3 0 0 1-.9-2.1l-2.6-.5v-3.4l2.6-.5c.2-.7.5-1.4.9-2.1L3.1 5.9l2.4-2.4 2.2 1.5c.7-.4 1.4-.7 2.1-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>`;
-    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">NACHTSCHROTT / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>▼</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>←</i>Zurück</button></footer></div></div></div></section>`;
+    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">SCRAP BUDDIES / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>▼</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>←</i>Zurück</button></footer></div></div></div></section>`;
   }
   talentDetail() {
     const A = b.find((o) => o.id === this.selectedTalent) || b[0],
@@ -15649,90 +14305,11 @@ class wC {
     const A = document.getElementById("tree-world");
     A && (A.style.transform = `translate(${this.treeX}px,${this.treeY}px) scale(${this.treeZoom})`);
   }
-  collection() {
-    return `<section class="screen dim">${this.header("Sammlung", "Dein Arsenal & deine Gegner", `<span class="pill">${this.g.save.data.seen.filter((A) => _.some((g) => g.id === A) || j.some((g) => g.id === A)).length} ENTDECKT</span>`)}<div class="collection-tabs">${[
-      ["heroes", "Helden"],
-      ["weapons", "Waffen"],
-      ["items", "Gegenstände"],
-      ["enemies", "Gegner"],
-      ["rules", "Effektregeln"],
-    ]
-      .map(([A, g]) => this.button("tab", g, "secondary compact " + (this.tab === A ? "selected" : ""), A))
-      .join(
-        "",
-      )}</div>${this.tab === "rules" ? `<div class="panel rules"><h3>Klare Regeln. Keine Endlosschleifen.</h3><p style="margin-top:17px;color:#b5c0d3">${Lo}</p><div class="separator"></div><h3>Steuerung</h3><p style="margin-top:12px;color:#b5c0d3">WASD oder Pfeile: bewegen · Leertaste: Sprint · E: Fähigkeit · Q: Auto/Manuell · Maus: zielen · ESC: Pause · Enter: Auswahl.<br>Controller: linker Stick bewegen, rechter Stick zielen, Y Zielmodus, Start Pause, A/RB Sprint, X Fähigkeit, A wählen, B zurück, D-Pad oder Stick Menüs. Regler mit Links/Rechts ändern.<br>F3: Diagnose · F4: 400 Testgegner · F6: Testschutz. Diagnose-Tests zählen nicht als regulärer Balance-Nachweis.</p><div class="separator"></div><p class="small muted">Stufe 11: 6 frei spielbare Charaktere, 17 Waffen, 26 Gegenstände, 4 Arenen und 4 Bosse mit je 4 Angriffsmustern. Doppelte Käufe werten vorhandene Waffen automatisch auf. Seltene Waffenkapseln von Eliten (höchstens alle 4 Wellen) werten dein Arsenal im Kampf auf. Giftinfektionen: höchstens 2 Generationen, 2 Nachbarn pro Tod; maximal 3 Giftstapel. Motten: maximal 6. Frost: erneuert 2 Sek. Verlangsamung. Sprint: 0,24 Sek. unverwundbar; Aufladung 2,2 Sek. Die Charakterfähigkeit skaliert mit Fähigkeitskraft. Auf dem Handy: links ziehen, rechts Sprint/Fähigkeit antippen. Web-App unter HTTPS installierbar; Einzeldatei funktioniert ohne Server.</p></div>` : `<div class="collection-grid ${this.tab === "weapons" ? "weapons-grid" : this.tab === "enemies" ? "enemies-grid" : ""}">${this.tab === "heroes" ? J.map((A, g) => `<article class="collection-card panel hero-collection"><img class="portrait" src="${d.thumb("hero" + g)}" alt="${A.name}"><h3>${A.name}</h3><div class="tag">FREI SPIELBAR · ${A.title}</div><p>${A.desc}</p><p>${A.perk}</p><p><b>Startwaffe:</b> ${j.find((B) => B.id === A.weapon).name}</p><details class="weapon-details"><summary>${CA[g].name} · ${CA[g].cooldown} Sek.</summary><p>${CA[g].desc}</p></details></article>`).join("") : this.tab === "weapons" ? j.map((A) => `<article class="collection-card panel">${x(A.id, A.color)}<h3>${A.name}</h3><details class="weapon-details"><summary>Wirkung & Details</summary><p>${A.desc}</p><div class="tag">${A.tag.toUpperCase()} · ${this.g.save.data.seen.includes(A.id) ? "ENTDECKT" : "NOCH NICHT GEKAUFT"}</div></details></article>`).join("") : this.tab === "items" ? _.map((A) => `<article class="collection-card panel">${cg(A.id, A.color)}<h3>${A.name}</h3><p>${A.desc}</p><p style="margin-top:9px;color:#b5c0d3">${A.benefits}</p><div class="tag">${this.g.save.data.seen.includes(A.id) ? "ENTDECKT" : "NOCH NICHT GEKAUFT"} · STAPELBAR</div></article>`).join("") : z.map((A, g) => `<article class="collection-card panel ${g >= 8 ? "boss-card" : g === 7 ? "elite-card" : ""}"><span class="icon enemy-icon"><img src="${d.thumb("mob" + g)}" alt="" draggable="false"></span><h3>${A.name}</h3><details class="weapon-details"><summary>Verhalten & Details</summary><p>${["Verfolgt dich direkt. Klein, schnell und selten allein.", "Langsam und zäh. Warnt deutlich vor einem schweren Rundschlag.", "Zeigt seine Sturmrichtung. Weiche seitlich aus.", "Hält Abstand. Sichtbare Projektile und Ziellinie.", "Beschleunigt Nachbarn in einem Radius von 180.", "Zerfällt beim Tod in zwei kleine Verfolger.", "Platziert verzögert aktive Gefahrenzonen an deiner Position.", "Fünf Modifikatoren: Sturm, Artillerie, Regeneration, Eisenhaut oder Phasensprung.", "Welle 20. Drei Phasen bei 68 % und 35 % Leben. Bodenbruch, Salvenringe, Ansturm und Verstärkung.", "Pumpwerk: Laserfächer, Bodenbruch, Salvenringe und Ansturm.", "Mondkathedrale: Verstärkung, Salvenringe, Laserfächer und Bodenbruch.", "Kupfersternwarte: Ansturm, Salvenringe, Bodenbruch und Laserfächer."][g]}</p><div class="tag">${A.hp} BASIS-LP · ${g >= 8 ? "ENDGEGNER" : "SKALIERT PRO WELLE"}</div></details></article>`).join("") + $.map((A, g) => `<article class="collection-card panel foe-card"><span class="icon enemy-icon"><img src="${Bg["foe-idle-" + g]}" alt="" draggable="false"></span><h3>${A.name}</h3><details class="weapon-details"><summary>Verhalten & Details</summary><p>${A.desc}</p><div class="tag">${A.hp} BASIS-LP · AB WELLE ${A.unlock}${A.fly ? " · FLIEGT" : ""}</div></details></article>`).join("")}</div>`}</section>`;
-  }
-  challenges() {
-    const A = [
-      ["hundred", "Kohlrabenschwarz", "Besiege 100 Gegner in einem Run.", "✦"],
-      ["six", "Gut behangen", "Beende einen Run mit sechs Waffen.", "⚒"],
-      ["risk", "Schlechte Ideen", "Wähle alle drei Risikoangebote in einem Run.", "ϟ"],
-      ["crown", "Feierabend für den König", "Besiege einen Endgegner in Welle 20.", "♛"],
-    ];
-    return `<section class="screen dim">${this.header("Für Ruhm. Und Altmetall.", "Herausforderungen")}<p class="sub">Jede abgeschlossene Herausforderung vergibt einmalig 2 Talentpunkte. Auswertung am Ende eines Runs.</p><div class="challenges">${A.map(
-      ([g, B, E, o]) => {
-        const i = this.g.save.data.challenges.includes(g);
-        return `<article class="challenge panel ${i ? "" : "locked"}"><div class="badge">${o}</div><div><div class="eyebrow" style="font-size:9px;margin-bottom:8px">${i ? "ABGESCHLOSSEN" : "NOCH OFFEN"} · ✦ 2 PUNKTE</div><h3>${B}</h3><p>${E}</p></div></article>`;
-      },
-    ).join("")}</div></section>`;
-  }
-  stats() {
-    const A = this.g.save.data;
-    return `<section class="screen dim">${this.header("Jede Nacht hinterlässt Spuren.", "Statistiken")}<div class="summary-stats"><div><b>${A.history.length}</b><span>GESPEICHERTE RUNS</span></div><div><b>${A.bestWave}</b><span>BESTE WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${A.history.filter((g) => g.won).length}</b><span>SIEGE / LETZTE 20 RUNS</span></div></div>${this.difficultyRecords()}<div class="panel" style="overflow:auto;touch-action:pan-x pan-y"><table class="history-table"><thead><tr><th>DATUM · BERLIN</th><th>CHARAKTER</th><th>SCHWIERIGKEIT</th><th>ERGEBNIS</th><th>ZEIT</th><th>GEGNER</th><th>SCHADEN</th></tr></thead><tbody>${A.history.map((g) => `<tr><td data-label="DATUM">${new Date(g.date).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td data-label="CHARAKTER">${g.character}</td><td data-label="SCHWIERIGKEIT">${g.difficulty === void 0 ? "Archiv · vor Herausforderungsupdate" : gA[g.difficulty]?.name || "Archiv"}<small class="history-map">${g.map || ""}</small></td><td style="color:${g.won ? "#efe6d2" : "#e0907a"}" data-label="ERGEBNIS">${g.won ? "Sieg" : "Welle " + g.wave}</td><td data-label="ZEIT">${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, "0")}</td><td data-label="GEGNER">${g.kills}</td><td data-label="SCHADEN">${g.damage.toLocaleString("de-DE")}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Deine Geschichte beginnt mit dem ersten Run.</td></tr>'}</tbody></table></div><p class="notice">Es werden die letzten 20 abgeschlossenen Runs gespeichert. Aktive Runs können nach Neuladen ab dem letzten Wellenbeginn fortgesetzt werden. Zwischenfortschritt dieser Welle entfällt.</p></section>`;
-  }
   risk() {
     return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">EINE ENTSCHEIDUNG IM DUNKELN</div><h2>Wie viel Nacht verträgst du?</h2><p class="sub">Deine Wahl gilt für die nächste Welle. Keine Eile.</p><div class="cards two"><button class="card" data-action="risk" data-id="yes"><span class="card-icon" style="color:#f0bd87">ϟ</span><h3>Das knirscht so schön.</h3><p class="small muted">35 % mehr Gegner erscheinen.<br>Überleben bringt ${(40 * this.g.rules.economy).toLocaleString("de-DE")} zusätzlichen Schrott.</p><div class="delta gold" style="margin-top:20px">Risiko → ▱ ${(40 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">HERAUSFORDERUNG ANNEHMEN ↗</span></button><button class="card" data-action="risk" data-id="no"><span class="card-icon">♥</span><h3>Erst mal durchatmen.</h3><p class="small muted">${(50 * this.g.rules.healing).toLocaleString("de-DE")} % des maximalen Lebens heilen.<br>${(10 * this.g.rules.economy).toLocaleString("de-DE")} Schrott sofort mitnehmen.</p><div class="delta" style="margin-top:20px">Sicher → Heilung + ▱ ${(10 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">SICHEREN VORTEIL WÄHLEN ↗</span></button></div></div></div>`;
   }
   mutation() {
     return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">WAFFENMUTATION / QUALITÄT III+</div><h2>Altmetall. Neue Natur.</h2><p class="sub">Deine Waffe verändert ihren Spielstil. Wähle ohne Zeitdruck.</p><div class="cards two">${this.g.mutationOptions.map((A) => `<button class="card mutation-card" data-action="mutate" data-id="${A}">${x(this.g.mutationWeapon.id)}<span class="rarity-label">MUTATION / EINZIGARTIG</span><h3>${A}</h3><p class="small muted">${dg[this.g.mutationWeapon.id].find((g) => g.name === A).desc}</p><span class="choose">MUTATION ERWECKEN ↗</span></button>`).join("")}</div>${this.button("cancelMutation", "Noch nicht entscheiden", "textbtn")}</div></div>`;
-  }
-  end() {
-    const A = this.g,
-      g = this.screen === "victory";
-    return `<div class="modal-wrap end-wrap"><div class="modal end-modal ${g ? "end-won" : "end-lost"}" style="max-width:900px"><div class="eyebrow">${g ? "DER MORGEN GEHÖRT DIR" : "DIE NACHT HAT NOCH HUNGER"}</div><h2 style="font-size:48px">${g ? "Krone geklaut." : "Knapp daneben."}</h2><p class="sub">${g ? z[IA[A.map].boss].name + " ist Geschichte. Dein Build noch lange nicht." : "Dein nächster Run beginnt nicht bei null. Nur bei Welle 1."}</p><div class="summary-stats"><div><b>${A.wave}</b><span>WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>KAMPFZEIT</span></div><div><b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (g ? 5 : 0)}</b><span>TALENTPUNKTE</span></div></div><p class="difficulty-result" style="color:${A.rules.color}">${A.rules.name} · ${A.climb ? GA[A.climb - 1].name + " · " + A.climbState.def.unit + " " + A.climbState.metres + " m" : IA[A.map].name}${g && !A.testRun ? " · Für diesen Helden gemeistert" : ""}</p><div class="run-extra-stats"><span>BESTE SERIE <b>${A.maxKillStreak}</b></span><span>SCHADEN <b>${Math.floor(A.runDamage).toLocaleString("de-DE")}</b></span></div><p class="end-build">DEIN BUILD<br><span style="color:#eadbb8">${A.weapons.map((B) => B.mutation || j.find((E) => E.id === B.id).name + " " + ["", "I", "II", "III", "IV"][B.tier]).join(" · ")}</span></p><div class="row" style="justify-content:center;flex-wrap:wrap">${this.button("hubReturn", "Zurück in den Hof", "primary hub-return")}${this.button("restart", "Noch eine Nacht →", "secondary")}${g ? this.button("endless", "Endlos weitermachen", "secondary") : ""}${this.button("talents", "✦ " + A.save.data.points + " Punkte ausgeben", "secondary")}${this.button("home", "Hauptmenü", "textbtn")}</div><p class="notice">${A.testRun ? "Testlauf: kein Fortschritt gespeichert." : "Fortschritt gespeichert · Herausforderungen können zusätzliche Punkte bringen."}</p></div></div>`;
-  }
-  openStation(A) {
-    const g = this.g;
-    (this.hubFrom = A),
-      (this.hubMenuOpen = !1),
-      (g.phase = "menu"),
-      (this.returnScreen = "hub"),
-      A === "werkstatt"
-        ? (this.screen = "talents")
-        : A === "tor" && g.hubPartner
-          ? ((this.crewHeroes = [g.character, g.hubPartner.hero]),
-            (this.crewWeapons = this.crewHeroes.map((B) => J[B].weapon)),
-            (g.difficulty = Math.min(g.difficulty, ...this.crewHeroes.map((B) => g.maxDifficulty(B)))),
-            (this.screen = "coopSetup"))
-          : ((this.screen = "characters"), (this.charMode = A === "unterkunft" ? "hero" : "run")),
-      this.render();
-  }
-  toggleHubMenu() {
-    this.screen === "hub" && ((this.hubMenuOpen = !this.hubMenuOpen), this.render());
-  }
-  hubHud() {
-    const A = this.g,
-      g = J[A.character],
-      B = A.hubNear ? wg(A.hubNear) : void 0,
-      E = document.body.classList.contains("touch-device"),
-      o = B
-        ? `<button class="hub-prompt at-${B.id}" data-action="hubInteract" data-id="${B.id}"><kbd>${E ? "Tippen" : "E"}</kbd><span><b>${B.name}</b><small>${B.verb}</small></span></button>`
-        : "",
-      i = this.hubMenuOpen
-        ? `<div class="modal-wrap hub-menu-wrap"><div class="modal narrow panel hub-menu"><div class="eyebrow">DER HOF</div><h2>Kurze Pause im Hof.</h2><p class="sub">${g.name} wartet im Hof.</p><div class="menu-buttons">${this.button("hubMenu", "Weiter", "primary")}${this.button("hubSettings", "Einstellungen")}${this.button("hubHelp", "Steuerung & Regeln")}${A.hubPartner ? this.button("hubLeave", "Spieler 2 verabschieden") : this.button("hubJoin", "Spieler 2 dazuholen")}${this.button("home", "Hauptmenü", "secondary")}</div><p class="notice">ESC / Controller B schließt dieses Menü.</p></div></div>`
-        : "",
-      I = A.hubPartner,
-      C = I
-        ? `<div class="hub-place hub-place-p2"><span class="eyebrow">SPIELER 2</span><b>${J[I.hero].name}</b><small>${J[I.hero].title}</small></div>`
-        : `<button class="hub-join" data-action="hubJoin" aria-label="Spieler 2 kommt dazu"><span>＋</span><b>Spieler 2</b>${E ? "" : "<kbd>O</kbd>"}</button>`,
-      Q = I
-        ? E
-          ? "Zu zweit, ein Bildschirm · P1: Stick links · P2: Stick rechts · zur Tür gehen und antippen"
-          : "P1: WASD · E   ·   P2: Pfeile / IJKL · O   ·   ESC: Menü"
-        : E
-          ? "Links ziehen: laufen · Zur Tür gehen und antippen"
-          : "WASD / Pfeile: laufen · E: benutzen · O: Spieler 2 · ESC: Menü";
-    return `<section class="hub-hud${I ? " hub-duo" : ""}"><div class="hub-place hub-place-p1"><span class="eyebrow">${I ? "SPIELER 1" : "DER HOF"}</span><b>${g.name}</b><small>${g.title}</small></div>${C}<div class="hub-actions">${this.button("hubMenu", x("pause"), "icon-button hub-menu-btn")}</div>${o}<p class="hub-hint">${Q}</p></section>${i}`;
   }
   back() {
     if (
@@ -15750,20 +14327,8 @@ class wC {
         ?.focus({ preventScroll: !0 });
       return;
     }
-    if (["talents", "characters", "coopSetup"].includes(this.screen) && this.returnScreen === "hub") {
-      (this.charMode = "full"), this.g.enterHub({ at: this.hubFrom });
-      return;
-    }
-    if (this.screen === "settings" && this.returnScreen === "hub") {
-      (this.screen = "hub"), (this.hubMenuOpen = !0), this.render();
-      return;
-    }
     if (this.screen === "settings") {
       (this.screen = this.returnScreen), this.render();
-      return;
-    }
-    if (this.screen === "collection" && this.returnScreen === "hub") {
-      (this.screen = "hub"), (this.hubMenuOpen = !0), this.render();
       return;
     }
     if (this.screen === "collection" && this.returnScreen === "pause") {
@@ -15786,28 +14351,6 @@ class wC {
   action(A, g, B) {
     const E = this.g;
     switch (A) {
-      case "coopSetup":
-        (this.screen = "coopSetup"), (this.returnScreen = "home"), this.render();
-        break;
-      case "coopHero": {
-        const [o, i] = g.split(":").map(Number);
-        (this.crewHeroes[o] = i),
-          (this.crewWeapons[o] = J[i].weapon),
-          (E.difficulty = Math.min(E.difficulty, ...this.crewHeroes.map((I) => E.maxDifficulty(I)))),
-          this.render();
-        break;
-      }
-      case "coopWeapon": {
-        const [o, i] = g.split(":");
-        (this.crewWeapons[Number(o)] = i), this.render();
-        break;
-      }
-      case "coopDifficulty":
-        (E.difficulty = Number(g)), this.render();
-        break;
-      case "startCoop":
-        E.startCoop(this.crewHeroes, this.crewWeapons);
-        break;
       case "uiTheme": {
         const o = ["a", "b", "c"].includes(g) ? g : "a";
         (this.g.save.data.settings.uiTheme = o),
@@ -15824,10 +14367,10 @@ class wC {
         (this.screen = "credits"), this.render();
         break;
       case "dash":
-        E.withActor(E.coop ? Number(g || 0) : 0, () => E.dash()), this.updateHUD(!0);
+        E.dash(), this.updateHUD(!0);
         break;
       case "ability":
-        E.withActor(E.coop ? Number(g || 0) : 0, () => E.ability()), this.updateHUD(!0);
+        E.ability(), this.updateHUD(!0);
         break;
       case "difficulty":
         (this.difficultyInfo = Number(g)),
@@ -15859,19 +14402,8 @@ class wC {
       case "overscan":
         (E.save.data.settings.overscan = V(Number(g) || 0, 0, 0.1)), E.save.write(), this.nsFit(), this.render();
         break;
-      case "fullscreen": {
-        document.fullscreenElement
-          ? document.exitFullscreen?.()
-          : document.documentElement.requestFullscreen
-            ? document.documentElement
-                .requestFullscreen()
-                .catch(() => this.toast("Vollbild wird von diesem Browser nicht erlaubt."))
-            : this.toast("Für Vollbild: im Browser zum Home-Bildschirm hinzufügen.");
-        break;
-      }
       case "home":
         (this.charMode = "full"),
-          (E.hubPartner = void 0),
           (E.phase = "menu"),
           (this.screen = "home"),
           this.render();
@@ -15879,36 +14411,8 @@ class wC {
       case "back":
         this.back();
         break;
-      case "vehicleStart":
-        E.climb = 0; E.map = 0; this.r.camX = this.r.camY = 0; E.start(0,"pistol",0); break;
-      case "enterHub":
-        (this.r.camX = this.r.camY = 0), E.enterHub(), (this.r.camX = E.player.x), (this.r.camY = E.player.y);
-        break;
-      case "hubJoin":
-        (this.hubMenuOpen = !1), E.hubJoin(), this.render();
-        break;
-      case "hubLeave":
-        E.hubLeave(), this.render();
-        break;
-      case "coopHub":
-        (E.character = this.crewHeroes[0]),
-          E.recalc(),
-          (this.r.camX = this.r.camY = 0),
-          E.enterHub({ partner: this.crewHeroes[1] }),
-          (this.r.camX = E.player.x),
-          (this.r.camY = E.player.y);
-        break;
-      case "hubReturn":
-        E.enterHub({ fromRun: !0 }), (this.r.camX = E.player.x), (this.r.camY = E.player.y);
-        break;
-      case "hubInteract":
-        E.hubInteract(g || void 0);
-        break;
-      case "hubMenu":
-        this.toggleHubMenu();
-        break;
-      case "hubSettings":
-        (this.hubMenuOpen = !1), (this.screen = "settings"), (this.returnScreen = "hub"), this.render();
+      case "play":
+        (this.screen = "characters"), (this.returnScreen = "home"), this.render();
         break;
       case "characters":
         (this.screen = "characters"), (this.returnScreen = "home"), this.render();
@@ -15940,7 +14444,7 @@ class wC {
           i = URL.createObjectURL(o),
           I = document.createElement("a");
         (I.href = i),
-          (I.download = NS_VEHICLE ? "nachtschrott-fahrzeuge-sicherung.json" : "nachtschrott-sicherung.json"),
+          (I.download = "scrap-buddies-sicherung.json"),
           I.click(),
           setTimeout(() => URL.revokeObjectURL(i), 1e3),
           this.toast("Sicherung exportiert.");
@@ -15960,7 +14464,7 @@ class wC {
                 this.importCandidate = JA.parse(await i.text());
               } catch {
                 this.importError =
-                  "Ungültige Sicherung. Erwartet wird eine NACHTSCHROTT-JSON-Datei unter 1 MB. Dein Spielstand bleibt unverändert.";
+                  "Ungültige Sicherung. Erwartet wird eine Scrap-Buddies-JSON-Datei unter 1 MB. Dein Spielstand bleibt unverändert.";
               }
               this.render();
             }
@@ -15987,12 +14491,7 @@ class wC {
         (this.charMode = "full"), E.discover(E.startWeapon), (this.r.camX = 0), (this.r.camY = 0), E.start();
         break;
       case "restart":
-        E.coop
-          ? E.startCoop(
-              E.coop.snapshot().map((o) => o.character),
-              E.coop.actors.map((o) => o.startWeapon),
-            )
-          : E.start();
+        E.start();
         break;
       case "pause":
         E.pause();
@@ -16002,9 +14501,6 @@ class wC {
         break;
       case "settings":
         (this.returnScreen = this.screen), (this.screen = "settings"), this.render();
-        break;
-      case "quit":
-        (this.screen = "quit"), this.render();
         break;
       case "soundtest":
         E.audio.sound("pickup", 1.5);
@@ -16085,7 +14581,7 @@ class wC {
         break;
       case "talents":
         ["defeat", "victory"].includes(this.screen)
-          ? ((E.phase = "menu"), (this.hubFrom = "werkstatt"), (this.returnScreen = "hub"))
+          ? ((E.phase = "menu"), (this.returnScreen = "home"))
           : (this.returnScreen = "home"),
           (this.screen = "talents"),
           this.render();
@@ -16144,9 +14640,6 @@ class wC {
         break;
       case "collection":
         (this.screen = "collection"), (this.returnScreen = "home"), this.render();
-        break;
-      case "hubHelp":
-        (this.screen = "collection"), (this.tab = "rules"), (this.returnScreen = "hub"), this.render();
         break;
       case "help":
         (this.screen = "collection"), (this.tab = "rules"), (this.returnScreen = "pause"), this.render();
@@ -16267,6 +14760,7 @@ class wC {
       this.g.audio.sound("hover"));
   }
 }
+/*@@FLOW@@*/
 await Zo();
 // Yield between small batches so the loading screen stays responsive.
 for (let type = 0; type < 12; type++) {
@@ -16278,31 +14772,29 @@ for (let type = 0; type < 12; type++) {
   await new Promise(requestAnimationFrame);
 }
 tE();
-const eA = new JA(),
+await PLAT_READY;
+const eA = new JA();
+setLang(eA.data.settings.lang), I18N.watch();
+const
   T = new To(() => eA.data.settings),
   K = new mi(eA, T),
   OA = new FC(document.getElementById("game"), K),
-  O = new wC(document.getElementById("ui"), K, OA),
-  KC = OA;
-O.partnerRenderer = OA;
+  O = new wC(document.getElementById("ui"), K, OA);
 await arkLoad(V(K.map | 0, 0, IA.length - 1));
 arkActivate(K.map, K);
 const RA = new Set();
 let jB = innerWidth / 2 + 100,
   uB = innerHeight / 2,
   xg = !1;
-const lB = [new Set(), new Set()];
+const lB = [new Set()];
 let UB = 0,
   TA = !1,
   rB = performance.now();
 function v() {
   return K.phase === "combat" && O.screen === "combat";
 }
-function KA() {
-  return K.phase === "hub" && O.screen === "hub" && !O.hubMenuOpen;
-}
 function ag() {
-  return v() || KA();
+  return v();
 }
 window.addEventListener("keydown", (e) => {
   if (
@@ -16316,24 +14808,9 @@ window.addEventListener("keydown", (e) => {
     if (
       (e.code === "Space" && v() && (e.preventDefault(), K.withActor(0, () => K.dash())),
       e.code === "KeyE" && v() && K.withActor(0, () => K.ability()),
-      K.coop &&
-        v() &&
-        (["ShiftRight", "KeyO"].includes(e.code) && K.withActor(1, () => K.dash()),
-        e.code === "KeyU" && K.withActor(1, () => K.ability())),
-      K.phase === "hub" && O.screen === "hub")
-    ) {
-      const hm = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
-      e.code === "Escape"
-        ? O.toggleHubMenu()
-        : O.hubMenuOpen && hm
-          ? (document.body.classList.add("ns-pad"), O.focusMove(...hm))
-          : KA() && ["KeyE", "Enter", "Space", "NumpadEnter"].includes(e.code)
-          ? (e.preventDefault(), K.hubInteract())
-          : KA() &&
-            ["KeyO", "KeyU", "ShiftRight"].includes(e.code) &&
-            (K.hubPartner ? K.hubInteract() : K.hubJoin());
+      !1)
+    )
       return;
-    }
     if (
       (e.code === "Escape" && (v() ? K.pause() : O.back()),
       e.code === "KeyQ" &&
@@ -16382,25 +14859,7 @@ window.addEventListener("pointerdown", () => T.init());
 function YB(e, A = 0) {
   const g = lB[A],
     B = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[A];
-  if (A === 1 && KA()) {
-    const a = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[1],
-      t = lB[1];
-    if (!a) return;
-    const h = (U) => {
-        const M = a.axes[U] || 0;
-        return Math.abs(M) < 0.18 ? 0 : ((Math.abs(M) - 0.18) / 0.82) * Math.sign(M);
-      },
-      s = (U) => a.buttons[U]?.pressed && !t.has(U);
-    if (((s(0) || s(9)) && !K.hubPartner ? K.hubJoin() : s(0) && K.hubInteract(), K.hubPartner)) {
-      const U = h(0),
-        M = h(1),
-        r = Math.max(1, Math.hypot(U, M));
-      (U || M) && ((K.hubPartner.input.x = U / r), (K.hubPartner.input.y = M / r));
-    }
-    a.buttons.forEach((U, M) => (U.pressed ? t.add(M) : t.delete(M)));
-    return;
-  }
-  if (!v() && A !== (K.coop?.current ?? 0)) return;
+  if (!v() && A !== 0) return;
   if (!B) {
     TA = !1;
     return;
@@ -16417,15 +14876,9 @@ function YB(e, A = 0) {
   const Q = (a) => B.buttons[a]?.pressed && !g.has(a);
   if (
     (Q(9) && (T.init(), (v() || O.screen === "pause") && K.pause()),
-    K.phase === "hub" && O.screen === "hub" && ((Q(9) || Q(1)) && O.toggleHubMenu(), KA()))
-  ) {
-    if ((Q(0) && K.hubInteract(), TA && (o || i))) {
-      const a = Math.max(1, Math.hypot(o, i));
-      (K.input.x = o / a), (K.input.y = i / a);
-    }
-    B.buttons.forEach((a, t) => (a.pressed ? g.add(t) : g.delete(t)));
+    !1)
+  )
     return;
-  }
   if (
     (Q(1) && !v() && O.back(),
     Q(3) &&
@@ -16459,15 +14912,15 @@ function YB(e, A = 0) {
   B.buttons.forEach((a, t) => (a.pressed ? g.add(t) : g.delete(t)));
 }
 const mg = { active: !1, id: -1, ox: 0, oy: 0, x: 0, y: 0 },
-  qA = [mg, { ...mg }],
+  qA = [mg],
   sg = document.createElement("div");
 sg.className = "touch-controls";
 sg.innerHTML =
-  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="virtual-joystick" id="virtual-joystick-2"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten ↻</div>';
+  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten ↻</div>';
 document.body.append(sg);
 const eg = Array.from(sg.querySelectorAll(".virtual-joystick")),
   OB = eg.map((e) => e.querySelector("i"));
-matchMedia("(pointer:coarse)").matches &&
+PLAT.isTouch() &&
   ((eA.data.settings.manual = !1), document.body.classList.add("touch-device"));
 const Jg = (e = 0) => {
   const A = qA[e];
@@ -16480,17 +14933,8 @@ window.addEventListener(
   "pointerdown",
   (e) => {
     if (e.pointerType !== "touch" || !ag() || e.target.closest("button,input")) return;
-    let A = 0;
-    if (K.coop || (KA() && K.hubPartner))
-      A =
-        innerWidth >= innerHeight
-          ? e.clientX >= innerWidth / 2
-            ? 1
-            : 0
-          : e.clientY >= innerHeight / 2
-            ? 1
-            : 0;
-    else if (e.clientX > innerWidth * 0.58) return;
+    const A = 0;
+    if (e.clientX > innerWidth * 0.58) return;
     const g = qA[A];
     g.active ||
       (e.preventDefault(),
@@ -16530,10 +14974,11 @@ for (const e of ["pointerup", "pointercancel"])
 window.addEventListener("blur", () => qA.forEach((e, A) => Jg(A)));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 let jg;
+// Kein Manifest/Service Worker im iframe (CrazyGames) oder mit aktivem SDK
 if (
-  location.protocol === "https:" ||
-  location.hostname === "localhost" ||
-  location.hostname === "127.0.0.1"
+  !PLAT.inFrame &&
+  !PLAT.sdk &&
+  (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
 ) {
   const e = document.createElement("link");
   (e.rel = "manifest"), (e.href = "./manifest.webmanifest"), document.head.append(e);
@@ -16542,7 +14987,7 @@ if (
     (A.href = "./icon-192.png"),
     document.head.append(A),
     (jg = oE({
-      runActive: () => K.phase !== "menu" && K.phase !== "hub",
+      runActive: () => K.phase !== "menu",
       toast: (g) => {
         K.onToast(g), document.querySelector(".toast")?.classList.add("update-toast");
       },
@@ -16556,34 +15001,26 @@ const nA = {
     (this.frames = []), (this.updates = []), (this.renders = []);
   },
 };
+// Festes Update-Intervall: Spiellogik immer in 1/60-s-Schritten (gleiches Tempo bei 60, 144 oder 240 Hz).
+// Gezeichnet wird nur, wenn sich etwas bewegt hat – auf 144-Hz-Bildschirmen spart das über die Hälfte der Zeichenarbeit.
+const STEP = 1 / 60;
+let stepAcc = 0;
 function HB(e) {
   const A = (e - rB) / 1e3;
   rB = e;
-  const g = V(A, 0.001, 0.04),
-    B = K.coop ? 2 : 1,
-    E = !!K.coop || (K.phase === "hub" && !!K.hubPartner);
-  for (let Q = 0; Q < B; Q++)
-    K.withActor(Q, () => {
-      const a = Q ? ["ArrowRight", "KeyL"] : E ? ["KeyD"] : ["KeyD", "ArrowRight"],
-        t = Q ? ["ArrowLeft", "KeyJ"] : E ? ["KeyA"] : ["KeyA", "ArrowLeft"],
-        h = Q ? ["ArrowDown", "KeyK"] : E ? ["KeyS"] : ["KeyS", "ArrowDown"],
-        s = Q ? ["ArrowUp", "KeyI"] : E ? ["KeyW"] : ["KeyW", "ArrowUp"],
-        U = Number(a.some((c) => RA.has(c))) - Number(t.some((c) => RA.has(c))),
-        M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
-        r = Math.max(1, Math.hypot(U, M));
-      (K.input.x = U / r), (K.input.y = M / r);
-      const Y = qA[Q];
-      Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, Q);
-    });
-  if (K.phase === "hub" && K.hubPartner) {
-    const Q = K.hubPartner.input,
-      a = (M) => Number(M.some((r) => RA.has(r))),
-      t = a(["ArrowRight", "KeyL"]) - a(["ArrowLeft", "KeyJ"]),
-      h = a(["ArrowDown", "KeyK"]) - a(["ArrowUp", "KeyI"]),
-      s = Math.max(1, Math.hypot(t, h));
-    (Q.x = KA() ? t / s : 0), (Q.y = KA() ? h / s : 0);
-    const U = qA[1];
-    U.active && KA() && ((Q.x = U.x), (Q.y = U.y)), YB(e, 1);
+  stepAcc += V(A, 0, 0.1);
+  let steps = 0;
+  {
+    const a = ["KeyD", "ArrowRight"],
+      t = ["KeyA", "ArrowLeft"],
+      h = ["KeyS", "ArrowDown"],
+      s = ["KeyW", "ArrowUp"],
+      U = Number(a.some((c) => RA.has(c))) - Number(t.some((c) => RA.has(c))),
+      M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
+      r = Math.max(1, Math.hypot(U, M));
+    (K.input.x = U / r), (K.input.y = M / r);
+    const Y = qA[0];
+    Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, 0);
   }
   if (xg) {
     const a = OA.worldMouse(jB, uB);
@@ -16597,20 +15034,27 @@ function HB(e) {
     });
   }
   jg?.tick(), (T.combat = v()), T.update();
-  const o = K.phase !== "menu" && K.phase !== "hub" && K.phase !== "defeat" && K.phase !== "victory";
-  T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : K.phase === "hub" ? 0.35 : 0.45),
+  const o = K.phase !== "menu" && K.phase !== "defeat" && K.phase !== "victory";
+  T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : 0.45),
     T.setMusic(o ? "combat" : "hub"),
     o && (K.wave >= 16 || K.bossSpawned) && T.loadBank("boss");
   const i = performance.now();
-  K.update(g);
+  // 2 ms Toleranz: bei 59,9/60,1 Hz trotzdem genau ein Schritt pro Bild (kein Ruckeln durch 0/2-Wechsel)
+  for (; stepAcc >= STEP - 0.002 && steps < 3; steps++) K.update(STEP), (stepAcc -= STEP);
+  // nach langen Aussetzern nicht „nachholen“ (keine Todesspirale)
+  steps === 3 && (stepAcc = Math.min(stepAcc, STEP));
   const I = performance.now();
-  OA.render(g), O.updateHUD();
-  const C = performance.now();
-  nA.frames.push(A * 1e3),
-    nA.updates.push(I - i),
-    nA.renders.push(C - I),
-    nA.frames.length > 1200 && (nA.frames.shift(), nA.updates.shift(), nA.renders.shift()),
-    requestAnimationFrame(HB);
+  if (steps > 0) {
+    const dt = steps * STEP;
+    OA.render(dt), O.updateHUD();
+    const C = performance.now();
+    nA.frames.push((e - (nA.lastDraw ?? e - dt * 1e3)) || dt * 1e3), (nA.lastDraw = e), nA.updates.push(I - i), nA.renders.push(C - I);
+    // Messwerte ohne teures shift() pro Bild kürzen
+    nA.frames.length > 2400 && (nA.frames.splice(0, 1200), nA.updates.splice(0, 1200), nA.renders.splice(0, 1200));
+  }
+  // CrazyGames: Spielphase melden (nur echtes Spielen, nicht Menüs/Pause/Werkstatt)
+  PLAT.setPlaying(K.phase === "combat" && O.screen === "combat" && document.visibilityState === "visible");
+  requestAnimationFrame(HB);
 }
 requestAnimationFrame(HB);
 Object.assign(window, {
@@ -16618,7 +15062,6 @@ Object.assign(window, {
     game: K,
     ui: O,
     renderer: OA,
-    partnerRenderer: KC,
     save: eA,
     metrics: nA,
     touchState: mg,
@@ -16629,8 +15072,10 @@ Object.assign(window, {
     AutoUpdater: KB,
     world: { covers: FA, resolveCover: HA, sweptCover: PA },
     ark: { ARK, ARKDEF, NATDEF, natFloor, load: arkLoad, activate: arkActivate, clamp: arkClamp, inside: arkInside, get inner() { return [ARX, ARY]; } },
-    hub: { HUB_STATIONS: yA },
     cut: Kg,
+    unl: UNL,
+    i18n: I18N,
+    setLang,
     get updater() {
       return jg;
     },
@@ -16640,7 +15085,7 @@ Object.assign(window, {
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const b = document.getElementById("boot");
-    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600));
+    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600)), PLAT.loadingStop();
   }),
 );
 // Game Feel: großer Moment als Einblendung über allem (überlebt UI-Neuaufbau)
