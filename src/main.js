@@ -13101,39 +13101,142 @@ class FC {
     }
     return this.mnImg.complete && this.mnImg.naturalWidth ? this.mnImg : null;
   }
+  // t23u: Werkstatt im selben Raum wie das Hauptmenü (eigene, aufgehellte Fassung), ein einziges Bild über die volle Fläche – keine Spiegelstücke mehr
   wsImage() {
-    if (!this.wsImg) {
-      const u = getComputedStyle(document.documentElement).getPropertyValue("--ws-bg").trim().replace(/^url\(["']?/, "").replace(/["']?\)$/, "");
-      if (!u) return null;
-      (this.wsImg = new Image()), (this.wsImg.src = u);
-    }
+    if (!this.wsImg) (this.wsImg = new Image()), (this.wsImg.src = "assets/workshop-shop.webp");
     return this.wsImg.complete && this.wsImg.naturalWidth ? this.wsImg : null;
   }
-  // t115u: Werkstatt nach Konzept B – Werkzeugwand mit Glühbirne (flackert), NS-Stempel, Werkbank; der Held steht auf der Bank.
+  // Freie Lücke zwischen Ausrüstung, Karten und Wertetafel suchen, damit der Held ganz zu sehen ist (alle 400 ms oder bei neuer Fenstergröße)
+  wsSpot(vw, vh, benchY) {
+    const now = performance.now(),
+      c = this.wsSpotC;
+    if (c && c.vw === vw && c.vh === vh && c.b === benchY && now - c.t < 400) return c;
+    const sc = document.querySelector("#ui .shop-screen"),
+      R = (q) => {
+        const e = sc?.querySelector(q);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 ? r : null;
+      },
+      box = R(".nw-box"),
+      inv = R(".nw-arsenal"),
+      board = R(".nw-board"),
+      next = R(".nw-next");
+    let L = inv ? inv.right : box ? box.left + box.width * 0.55 : vw * 0.55,
+      Rr = board ? board.left : box ? box.right : vw * 0.92;
+    Rr - L < 40 && ((L = vw * 0.6), (Rr = vw * 0.9));
+    const pad = Math.max(4, vh * 0.008),
+      els = sc ? [...sc.querySelectorAll(".nw-tag, .nw-reroll, .nw-odds, .nw-title, .nw-money, .nw-help")].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 0) : [],
+      cardsR = Math.max(0, ...els.filter(([e]) => e.classList.contains("nw-tag")).map(([, r]) => r.right)),
+      // Spalte (L..Rr) prüfen: Oberkante = Unterkante der Tafeln darüber, Füße auf der Bank bzw. über „Los“
+      fit = (l, r, skipCards) => {
+        let T = 0;
+        for (const [e, b] of els) !(skipCards && e.classList.contains("nw-tag")) && b.right > l + 6 && b.left < r - 6 && b.bottom > T && b.bottom < vh * 0.85 && (T = b.bottom);
+        let F = Math.min(benchY, vh - pad);
+        next && next.right > l && next.left < r && next.top > T && (F = Math.min(F, next.top - pad));
+        const z = Math.min((vh / 1080) * 2.8, Math.max(30, F - T - pad) / 102, (r - l - 2 * pad) / 76);
+        return { x: (l + r) / 2, f: F, z };
+      };
+    let P = fit(L, Rr, !1);
+    if (cardsR > L && Rr - cardsR > 60) {
+      const Q = fit(cardsR, Rr, !0);
+      Q.z > P.z && (P = Q);
+    }
+    const z = Math.max(vh / 1080, P.z), F = P.f, x = P.x;
+    return (this.wsSpotC = { vw, vh, b: benchY, t: now, x, y: F - 33 * z, f: F, z });
+  }
+  // t23u: Hängelampe in der Werkstatt freihalten. Das Bild bleibt unverändert (cover); liegt die Schrottanzeige (oder „? Regeln“) auf der Lampe,
+  // wird sie nach links neben die Lampe geschoben (kleinste nötige Verschiebung, ohne Karten/Titel zu berühren). Berechnung nur bei neuer
+  // Fenstergröße/Sprache/neuem Bildschirmaufbau oder alle 500 ms, nicht jedes Bild.
+  wsLamp(dx, dy, k, vw, vh) {
+    const sc = document.querySelector("#ui .shop-screen"),
+      money = sc?.querySelector(".nw-money"),
+      c = this.wsLampC;
+    if (!sc || !money) return;
+    const now = performance.now(),
+      lang = document.documentElement.lang;
+    if (c && c.el === money && c.vw === vw && c.vh === vh && c.lang === lang && c.dx === dx && c.dy === dy && now - c.t < 500) return;
+    const SK = nsStage().k || 1,
+      m = Math.max(6, vw * 0.005),
+      // Umriss der Lampe im Bild (Pixel in workshop-shop.webp, 1672×941): Kette, Kappe/Kuppel, Schirmrand, Gitter – als waagerechte Streifen
+      half = (y) => {
+        let h = 0;
+        y < 45 && (h = 10);
+        y >= 40 && y <= 145 && (h = Math.max(h, 40 + ((y - 40) * 65) / 105));
+        Math.abs(y - 155) <= 28 && (h = Math.max(h, 110 * Math.sqrt(1 - ((y - 155) / 28) ** 2)));
+        y >= 180 && y <= 198 && (h = Math.max(h, 35));
+        return h;
+      },
+      strips = [];
+    for (let y = 0; y < 200; y += 6) {
+      const h = Math.max(half(y), half(y + 6));
+      h && strips.push([dx + (1269 - h) * k - m, dy + y * k - m, dx + (1269 + h) * k + m, dy + (y + 6) * k + m]);
+    }
+    const ov = (a, b) => a[0] < b[2] - 0.5 && a[2] > b[0] + 0.5 && a[1] < b[3] - 0.5 && a[3] > b[1] + 0.5,
+      hitLamp = (r) => strips.some((q) => ov(q, r)),
+      R = (e) => {
+        const r = e.getBoundingClientRect(),
+          u = +e.dataset.wsdx || 0;
+        return [r.left + u, r.top, r.right + u, r.bottom];
+      },
+      fixed = [...sc.querySelectorAll(".nw-tag, .nw-title, .nw-tagline, .nw-reroll, .nw-odds, .nw-board, .nw-arsenal, .nw-next")]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => [r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]),
+      titleR = Math.max(0, ...[...sc.querySelectorAll(".nw-title, .nw-tagline")].map((e) => e.getBoundingClientRect().right));
+    let any = !1;
+    for (const e of sc.querySelectorAll(".nw-money, .nw-help")) {
+      const b = R(e);
+      if (b[2] <= b[0]) continue;
+      let need = 0;
+      if (hitLamp(b)) {
+        need = -1;
+        for (let sft = 2; b[0] - sft > titleR; sft += 2) {
+          const r = [b[0] - sft, b[1], b[2] - sft, b[3]];
+          if (!hitLamp(r) && !fixed.some((f) => ov(f, r))) {
+            need = sft;
+            break;
+          }
+        }
+        need < 0 && (need = 0);
+      }
+      need && (any = !0);
+      const v = need ? `${(-need / SK).toFixed(1)}px 0` : "";
+      e.dataset.wsdx = need ? String(need) : "";
+      e.style.translate !== v && (e.style.translate = v);
+    }
+    this.wsLampC = { el: money, vw, vh, lang, dx, dy, t: now, moved: any };
+  }
   wsNoir(img) {
     const A = this.c,
       B = this.game,
-      S = nsStage(),
-      k = S.k;
-    A.save(), A.setTransform(this.dpr, 0, 0, this.dpr, 0, 0), (A.fillStyle = "#050505"), A.fillRect(0, 0, S.vw, S.vh);
-    const red = B.save.data.settings.reducedMotion;
-    if (S.portrait) {
-      const sc = Math.max(S.vw / 1280, S.vh / 720);
-      A.drawImage(img, S.vw / 2 - 640 * sc, 0, 1280 * sc, 720 * sc), (A.fillStyle = "rgba(5,5,5,0.35)"), A.fillRect(0, 0, S.vw, S.vh);
-    } else {
-      const X0 = S.ox * k,
-        Y0 = S.oy * k,
-        map = (x, y) => [X0 + x * k, Y0 + y * k];
-      nsBgExt(A, img, X0, Y0, 1280 * k, 720 * k, S.vw, S.vh);
-      const [gx, gy] = map(940, 596),
-        gr = A.createRadialGradient(gx, gy, 0, gx, gy, 120 * k);
-      gr.addColorStop(0, "rgba(255,170,90,0.22)"), gr.addColorStop(1, "rgba(255,150,70,0)");
-      A.save(), A.translate(gx, gy), A.scale(1, 0.22), A.translate(-gx, -gy), (A.fillStyle = gr), A.fillRect(gx - 130 * k, gy - 130 * k, 260 * k, 260 * k), A.restore();
-      const ch = B.character,
-        [hx, hy] = map(this.wsHX ?? 940, this.wsHY ?? 527),
-        hs = (this.wsHS ?? 2.1) * k;
-      A.save(), A.translate(hx, hy), A.scale(hs, hs), this.player(0, 0, ch, B.time * 0.75 + performance.now() / 1e3, !1, !1, 1), A.restore();
+      vw = innerWidth || 1280,
+      vh = innerHeight || 720;
+    A.save(), A.setTransform(this.dpr, 0, 0, this.dpr, 0, 0), (A.fillStyle = "#1d1a17"), A.fillRect(0, 0, vw, vh);
+    const red = B.save.data.settings.reducedMotion,
+      iw = img.naturalWidth,
+      ih = img.naturalHeight,
+      cv = Math.max(vw / iw, vh / ih),
+      dw = iw * cv,
+      dh = ih * cv,
+      dx = (vw - dw) / 2,
+      dy = (vh - dh) / 2;
+    A.drawImage(img, dx, dy, dw, dh);
+    this.wsLamp(dx, dy, cv, vw, vh);
+    // leichte Abdunklung links und oben, damit Titel und kleine Texte auf dem Bild gut lesbar bleiben
+    const sh = A.createLinearGradient(0, 0, vw * 0.6, 0);
+    sh.addColorStop(0, "rgba(10,9,8,0.38)"), sh.addColorStop(1, "rgba(10,9,8,0)"), (A.fillStyle = sh), A.fillRect(0, 0, vw, vh);
+    const st = A.createLinearGradient(0, 0, 0, vh * 0.3);
+    st.addColorStop(0, "rgba(10,9,8,0.3)"), st.addColorStop(1, "rgba(10,9,8,0)"), (A.fillStyle = st), A.fillRect(0, 0, vw, vh * 0.3);
+    if (!(vw <= 600 && vh > vw)) {
+      // Held steht auf der Werkbank (Arbeitsfläche bei ~79 % der Bildhöhe), in der freien Lücke neben der Wertetafel
+      const P = this.wsSpot(vw, vh, dy + dh * 0.79),
+        gr = A.createRadialGradient(P.x, P.f, 0, P.x, P.f, 60 * P.z);
+      gr.addColorStop(0, "rgba(255,190,110,0.3)"), gr.addColorStop(1, "rgba(255,170,90,0)");
+      A.save(), A.translate(P.x, P.f), A.scale(1, 0.25), A.translate(-P.x, -P.f), (A.fillStyle = gr), A.fillRect(P.x - 70 * P.z, P.f - 70 * P.z, 140 * P.z, 140 * P.z), A.restore();
+      A.save(), A.translate(P.x, P.y), A.scale(P.z, P.z), this.player(0, 0, B.character, red ? 0 : B.time * 0.75 + performance.now() / 1e3, !1, !1, 1), A.restore();
     }
+    const S = { vw, vh };
     const now = performance.now() / 1e3,
       F = this.wfl || (this.wfl = { next: now + 2.2 + Math.random() * 2.5, t0: -9, kind: 0 });
     const flk = DV("licht", "flackern");
@@ -13200,6 +13303,7 @@ class FC {
       this.workshopMenuImg = new Image();
       this.workshopMenuImg.src = "assets/menu-workshop.webp";
     }
+    this.wsImage();
     const img = this.workshopMenuImg;
     if (!img.complete || !img.naturalWidth) return false;
     const A = this.c, B = this.game,
@@ -13741,7 +13845,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div class="nh-tbar" id="time-bar" role="progressbar" aria-label="${L("Time left in this wave", "Restzeit der Welle")}" aria-valuemin="0" aria-valuemax="100"><i id="time-fill"></i></div><div id="time-text" class="nh-time" hidden></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -13837,7 +13941,25 @@ class wC {
           `${E.climbState.def.dir < 0 ? L("Up", "Hoch") : L("Down", "Runter")} · ${E.climbState.def.unit} ${E.climbState.metres} m`,
         );
     const I = Math.max(0, Math.ceil(E.waveLength - E.waveTime));
-    o("time-text", E.bossWave && !E.bossDead && E.waveTime >= E.waveLength ? "BOSS" : String(I));
+    // t23u: keine große Sekundenzahl mehr – die Restzeit zeigt ein schmaler Balken unter der Welle, der abnimmt; in der Boss-Phase steht dort klein „BOSS“.
+    {
+      const boss = E.bossWave && !E.bossDead && E.waveTime >= E.waveLength,
+        tb = document.getElementById("time-bar"),
+        tt = document.getElementById("time-text");
+      o("time-text", boss ? "BOSS" : "");
+      tt && tt.hidden !== !boss && (tt.hidden = !boss);
+      if (tb) {
+        tb.hidden !== boss && (tb.hidden = boss);
+        const f = Math.max(0, Math.min(1, 1 - E.waveTime / Math.max(0.001, E.waveLength))),
+          pc = Math.round(f * 1000) / 10;
+        if (tb.__p !== pc) {
+          tb.__p = pc;
+          tb.style.setProperty("--tl", pc + "%");
+          const v = String(Math.round(pc));
+          tb.getAttribute("aria-valuenow") !== v && tb.setAttribute("aria-valuenow", v);
+        }
+      }
+    }
     const C = Math.floor(E.money);
     if (A || this.displayMoney === void 0) this.displayMoney = C;
     else {
