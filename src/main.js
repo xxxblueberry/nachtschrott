@@ -13145,6 +13145,68 @@ class FC {
     const z = Math.max(vh / 1080, P.z), F = P.f, x = P.x;
     return (this.wsSpotC = { vw, vh, b: benchY, t: now, x, y: F - 33 * z, f: F, z });
   }
+  // t23u: Hängelampe in der Werkstatt freihalten. Das Bild bleibt unverändert (cover); liegt die Schrottanzeige (oder „? Regeln“) auf der Lampe,
+  // wird sie nach links neben die Lampe geschoben (kleinste nötige Verschiebung, ohne Karten/Titel zu berühren). Berechnung nur bei neuer
+  // Fenstergröße/Sprache/neuem Bildschirmaufbau oder alle 500 ms, nicht jedes Bild.
+  wsLamp(dx, dy, k, vw, vh) {
+    const sc = document.querySelector("#ui .shop-screen"),
+      money = sc?.querySelector(".nw-money"),
+      c = this.wsLampC;
+    if (!sc || !money) return;
+    const now = performance.now(),
+      lang = document.documentElement.lang;
+    if (c && c.el === money && c.vw === vw && c.vh === vh && c.lang === lang && c.dx === dx && c.dy === dy && now - c.t < 500) return;
+    const SK = nsStage().k || 1,
+      m = Math.max(6, vw * 0.005),
+      // Umriss der Lampe im Bild (Pixel in workshop-shop.webp, 1672×941): Kette, Kappe/Kuppel, Schirmrand, Gitter – als waagerechte Streifen
+      half = (y) => {
+        let h = 0;
+        y < 45 && (h = 10);
+        y >= 40 && y <= 145 && (h = Math.max(h, 40 + ((y - 40) * 65) / 105));
+        Math.abs(y - 155) <= 28 && (h = Math.max(h, 110 * Math.sqrt(1 - ((y - 155) / 28) ** 2)));
+        y >= 180 && y <= 198 && (h = Math.max(h, 35));
+        return h;
+      },
+      strips = [];
+    for (let y = 0; y < 200; y += 6) {
+      const h = Math.max(half(y), half(y + 6));
+      h && strips.push([dx + (1269 - h) * k - m, dy + y * k - m, dx + (1269 + h) * k + m, dy + (y + 6) * k + m]);
+    }
+    const ov = (a, b) => a[0] < b[2] - 0.5 && a[2] > b[0] + 0.5 && a[1] < b[3] - 0.5 && a[3] > b[1] + 0.5,
+      hitLamp = (r) => strips.some((q) => ov(q, r)),
+      R = (e) => {
+        const r = e.getBoundingClientRect(),
+          u = +e.dataset.wsdx || 0;
+        return [r.left + u, r.top, r.right + u, r.bottom];
+      },
+      fixed = [...sc.querySelectorAll(".nw-tag, .nw-title, .nw-tagline, .nw-reroll, .nw-odds, .nw-board, .nw-arsenal, .nw-next")]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => [r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]),
+      titleR = Math.max(0, ...[...sc.querySelectorAll(".nw-title, .nw-tagline")].map((e) => e.getBoundingClientRect().right));
+    let any = !1;
+    for (const e of sc.querySelectorAll(".nw-money, .nw-help")) {
+      const b = R(e);
+      if (b[2] <= b[0]) continue;
+      let need = 0;
+      if (hitLamp(b)) {
+        need = -1;
+        for (let sft = 2; b[0] - sft > titleR; sft += 2) {
+          const r = [b[0] - sft, b[1], b[2] - sft, b[3]];
+          if (!hitLamp(r) && !fixed.some((f) => ov(f, r))) {
+            need = sft;
+            break;
+          }
+        }
+        need < 0 && (need = 0);
+      }
+      need && (any = !0);
+      const v = need ? `${(-need / SK).toFixed(1)}px 0` : "";
+      e.dataset.wsdx = need ? String(need) : "";
+      e.style.translate !== v && (e.style.translate = v);
+    }
+    this.wsLampC = { el: money, vw, vh, lang, dx, dy, t: now, moved: any };
+  }
   wsNoir(img) {
     const A = this.c,
       B = this.game,
@@ -13160,6 +13222,7 @@ class FC {
       dx = (vw - dw) / 2,
       dy = (vh - dh) / 2;
     A.drawImage(img, dx, dy, dw, dh);
+    this.wsLamp(dx, dy, cv, vw, vh);
     // leichte Abdunklung links und oben, damit Titel und kleine Texte auf dem Bild gut lesbar bleiben
     const sh = A.createLinearGradient(0, 0, vw * 0.6, 0);
     sh.addColorStop(0, "rgba(10,9,8,0.38)"), sh.addColorStop(1, "rgba(10,9,8,0)"), (A.fillStyle = sh), A.fillRect(0, 0, vw, vh);
