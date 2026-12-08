@@ -13567,7 +13567,7 @@ class wC {
     // Saft: --hp/--xp/--dash/--ult schreibt jetzt hudBars() jedes Bild
     i && i.classList.toggle("hp-low", E.player.hp / E.stats.hp < 0.3),
       o("level-text", `${L("LEVEL", "STUFE")} ${E.level}`),
-      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed} ${L("XP", "EP")}`),
+      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed}`),
       o("wave-text", `${L("WAVE", "WELLE")} ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
       E.climb &&
         o(
@@ -13836,7 +13836,7 @@ class wC {
             ? `<div class="nw-cols nw-tabbody">${all.map(st).join("")}</div>`
             : `<div class="nw-slots">${slots}</div><div class="nw-wax-row">${wax || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div>`;
     const next = `LOS · WELLE ${A.wave + 1} ▸`;
-    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box">${A.coop ? `<div class="nw-eyebrow">SPIELER ${(A.actorIndex ?? 0) + 1}</div>` : ""}<h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, A.coop ? "nw-next nw-long" : "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
+    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box"><h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
       this.wsBuildOpen
         ? `<div class="nw-sheet" role="dialog" aria-label="Dein Build"><h4>DEIN BUILD · ALLE WERTE</h4><div class="nw-cols">${all.map(st).join("")}</div><h5>GEGENSTÄNDE <small>ANTIPPEN: EIN EXEMPLAR VERKAUFEN</small></h5><div class="nw-items">${items || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div><p class="nw-note">Doppelte Waffe = mindestens +1 Stufe, maximal IV. ${Math.round(A.rules.waveHeal * 100)} % Wellenheilung · Mutationen bleiben erhalten.<br>Mutationen ab III: Schraubenknecht ≥140 % Technik · Lichtgabel ≥2 Blitzsprünge</p>${this.button("wsBuild", "SCHLIESSEN ×", "nw-close")}</div>`
         : ""
@@ -29565,6 +29565,49 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .tb-key i {
 }
 #ui:not(#_):not(#__):not(#___) .nh :is(em.nh-lv, .nh-slot small) {
   font-size: max(14px, calc(14px / var(--nhk, 1))) !important;
+}
+#ui:not(#_):not(#__):not(#___) .nh .nh-wave {
+  white-space: nowrap !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
+  display: none !important;
+}
+/* Karten: Bild nimmt nur den Restplatz, Name bleibt immer ganz sichtbar */
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > img {
+  flex: 1 1 0;
+  height: 0;
+  width: 100%;
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > .icon {
+  flex: 1 1 0;
+  min-height: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > :is(b, small) {
+  flex: 0 0 auto;
+}
+/* Große Bildschirme: Schloss-Plaketten und Schrittnummern mitwachsen lassen */
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-need {
+  font-size: max(15px, calc(15 * var(--u)));
+  padding: calc(2 * var(--u)) calc(7 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(12 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-lock {
+  width: max(18px, calc(18 * var(--u)));
+  height: max(18px, calc(18 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx .kx-step b {
+  width: max(30px, calc(30 * var(--u)));
+  height: max(30px, calc(30 * var(--u)));
+  font-size: max(17px, calc(17 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx .kx-step {
+  min-height: max(44px, calc(44 * var(--u)));
+  border-radius: calc(22 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-badge {
+  font-size: max(14px, calc(14 * var(--u)));
+  min-width: max(22px, calc(22 * var(--u)));
+  height: max(22px, calc(22 * var(--u)));
 }
 </style>
 <style>:root{--tb-bg:url(assets/img/a170-6b9b1eb2.webp);--tb-kreide:url(assets/img/a141-b0c8777b.webp);--tb-siegel:url(assets/img/a142-1fa33e23.webp);--tb-schrott0:url(assets/img/a143-567b71c5.webp);--tb-schrott1:url(assets/img/a144-428eec97.webp)}</style><style>:root{--mn-bg:url(assets/img/a177-1d8382cc.webp);--ns-ink:url(assets/img/a146-d3c632a4.webp);--ns-siegel2:url(assets/img/a147-e89503f8.webp);--ns-karte:url(assets/img/a148-8118a2c3.webp);--ns-stamp:url(assets/img/a149-2859c7fe.webp);--ns-hudicons:url(assets/img/a150-43f06521.webp);--ws-bg:url(assets/img/a151-ec56701e.webp);--ws-tag:url(assets/img/a152-ca3fbc4a.webp);--ws-brett:url(assets/img/a153-743c169d.webp)}</style>

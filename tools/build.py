@@ -10,8 +10,20 @@ imgdir = os.path.join(root, 'assets', 'img')
 os.makedirs(imgdir, exist_ok=True)
 EXT = {'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'font/woff2': 'woff2', 'image/svg+xml': 'svg'}
 written = set()
+existing = {}
+for f in os.listdir(imgdir):
+    mm = re.match(r'a(\d+)-[0-9a-f]{8}\.\w+$', f)
+    mm and existing.setdefault(mm.group(1), f)
 def sub(m):
-    data = open(os.path.join(root, 'src', 'assets', m.group(1) + '.txt'), encoding='utf8').read().strip()
+    txt = os.path.join(root, 'src', 'assets', m.group(1) + '.txt')
+    if not os.path.exists(txt):
+        # frischer Klon ohne src/assets/: die eingecheckte Datei in assets/img/ weiterverwenden
+        name = existing.get(m.group(1))
+        if not name:
+            raise SystemExit('Asset %s fehlt (weder src/assets/%s.txt noch assets/img/a%s-*)' % (m.group(1), m.group(1), m.group(1)))
+        written.add(name)
+        return 'assets/img/' + name
+    data = open(txt, encoding='utf8').read().strip()
     mm = re.match(r'data:([\w/+.-]+);base64,(.*)$', data, re.S)
     if not mm:
         return data

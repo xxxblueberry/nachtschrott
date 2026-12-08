@@ -1012,3 +1012,46 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .tb-key i {
 #ui:not(#_):not(#__):not(#___) .nh :is(em.nh-lv, .nh-slot small) {
   font-size: max(14px, calc(14px / var(--nhk, 1))) !important;
 }
+#ui:not(#_):not(#__):not(#___) .nh .nh-wave {
+  white-space: nowrap !important;
+}
+body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
+  display: none !important;
+}
+/* Karten: Bild nimmt nur den Restplatz, Name bleibt immer ganz sichtbar */
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > img {
+  flex: 1 1 0;
+  height: 0;
+  width: 100%;
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > .icon {
+  flex: 1 1 0;
+  min-height: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-card > :is(b, small) {
+  flex: 0 0 auto;
+}
+/* Große Bildschirme: Schloss-Plaketten und Schrittnummern mitwachsen lassen */
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-need {
+  font-size: max(15px, calc(15 * var(--u)));
+  padding: calc(2 * var(--u)) calc(7 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(12 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-lock {
+  width: max(18px, calc(18 * var(--u)));
+  height: max(18px, calc(18 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx .kx-step b {
+  width: max(30px, calc(30 * var(--u)));
+  height: max(30px, calc(30 * var(--u)));
+  font-size: max(17px, calc(17 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx .kx-step {
+  min-height: max(44px, calc(44 * var(--u)));
+  border-radius: calc(22 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) :is(.kx, .kx-modal) .kx-badge {
+  font-size: max(14px, calc(14 * var(--u)));
+  min-width: max(22px, calc(22 * var(--u)));
+  height: max(22px, calc(22 * var(--u)));
+}
