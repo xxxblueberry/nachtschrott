@@ -4217,6 +4217,7 @@ const qB = () => ({
       particles: 0.8,
       numbers: !0,
       manual: !1,
+      mouseMove: !0,
       uiTheme: "a",
       uiScale: "auto",
       overscan: 0,
@@ -4252,7 +4253,7 @@ function Ug(e) {
     (g.settings.uiTheme = "a"),
     (g.settings.uiScale = typeof B.uiScale == "number" && Number.isFinite(B.uiScale) ? V(Math.round(B.uiScale * 20) / 20, 0.8, 1.5) : "auto"),
     (g.settings.overscan = typeof B.overscan == "number" && Number.isFinite(B.overscan) ? V(Math.round(B.overscan * 100) / 100, 0, 0.1) : 0);
-  for (const Q of ["numbers", "manual", "reducedMotion", "dangerContrast", "muteUnfocused"])
+  for (const Q of ["numbers", "manual", "mouseMove", "reducedMotion", "dangerContrast", "muteUnfocused"])
     typeof B[Q] == "boolean" && (g.settings[Q] = B[Q]);
   // Sprache: neue Spielstände Englisch; ältere Spielstände ohne Sprachwahl bleiben Deutsch
   g.settings.lang = B.lang === "de" || B.lang === "en" ? B.lang : A.stars === void 0 && (Array.isArray(A.history) && A.history.length) ? "de" : "en";
@@ -7353,6 +7354,8 @@ class mi {
       (this.xpDropped = 0),
       (this.formationTimer = 8),
       (this.lastFormation = ""),
+      (this.swarmWave = -1),
+      (this.miniSwarms = 0),
       (this.killStreak = 0),
       (this.streakTime = 0),
       (this.maxKillStreak = 0),
@@ -7569,6 +7572,25 @@ class mi {
       0.24,
       (0.025 + this.wave * 0.001) * this.enemyFactor("elites") * (this.wave >= 12 ? 1.35 : 1),
     );
+  }
+  // t26u: kleiner Schwarm – dicht beieinander, etwas schneller, kommt gemeinsam aus einer Richtung
+  spawnMiniSwarm() {
+    const P = this.player,
+      ang = p(0, Math.PI * 2),
+      d = p(600, 680),
+      n = Math.max(5, Math.round(Math.min(10, 5 + Math.floor(this.wave * 0.25) + this.runDifficulty) * Math.max(0.8, this.foeCount()))),
+      mix = this.wave >= 6 && Math.random() < 0.3,
+      at = (s) => [V(P.x + Math.cos(ang) * d * s, -ARX + 60, ARX - 60), V(P.y + Math.sin(ang) * d * s, this.yMid - ARY + 60, this.yMid + ARY - 60)];
+    let [cx, cy] = at(1);
+    Math.hypot(cx - P.x, cy - P.y) < 420 && ([cx, cy] = at(-1));
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const a = p(0, Math.PI * 2),
+        r = Math.sqrt(Math.random()) * 75,
+        e = this.spawn(mix && i % 3 === 0 ? 2 : 0, cx + Math.cos(a) * r, cy + Math.sin(a) * r, !1, -1);
+      e && ((e.speed *= 1.22), k++);
+    }
+    return (this.miniSwarms = (this.miniSwarms | 0) + 1), (this.lastSwarm = { n: k, x: cx, y: cy, wave: this.wave, t: this.waveTime }), k;
   }
   spawnFormation() {
     const A = this.player,
@@ -9065,6 +9087,12 @@ class mi {
       }
       this.spawnTimer =
         Math.max(0.55, 0.85 - this.wave * 0.014) / (this.danger ? 1.15 : 1) / this.enemyFactor("density") / this.spawnPressure / (this.storm ? 0.6 : 1);
+    }
+    // t26u: Mini-Schwärme – ab Welle 2 kommt ab und zu eine kleine, schnelle Gruppe aus einer Richtung (bewusst ohne Einblendung/Meldung)
+    this.swarmWave !== this.wave && ((this.swarmWave = this.wave), (this.swarmTimer = p(9, 16)));
+    if (this.wave >= 2 && !this.bossWave && (this.swarmTimer -= E) <= 0) {
+      const ok = this.waveTime < this.waveLength - 5 && this.enemies.count < this.enemyLimit - 12 && !(this.wave >= 4 && this.formationTimer > 0 && this.formationTimer < 3);
+      ok && this.spawnMiniSwarm(), (this.swarmTimer = ok ? p(15, 24) : 3);
     }
     if (
       ((this.formationTimer -= E),
@@ -13845,7 +13873,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div class="nh-tbar" id="time-bar" role="progressbar" aria-label="${L("Time left in this wave", "Restzeit der Welle")}" aria-valuemin="0" aria-valuemax="100"><i id="time-fill"></i></div><div id="time-text" class="nh-time" hidden></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div class="nh-tbar" id="time-bar" role="progressbar" aria-label="${L("Time left in this wave", "Restzeit der Welle")}" aria-valuemin="0" aria-valuemax="100"><i id="time-fill"></i></div><div id="time-text" class="nh-time" hidden></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> / <kbd>${L("MOUSE", "MAUS")}</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -14291,6 +14319,7 @@ class wC {
       (document.body.dataset.motion = B.reducedMotion ? "reduced" : "full"),
       this.g.audio.update();
     const o = A.nextElementSibling;
+    A.type === "range" && A.style.setProperty("--p", (((Number(A.value) - Number(A.min)) / (Number(A.max) - Number(A.min) || 1)) * 100).toFixed(1) + "%");
     o?.tagName === "OUTPUT" && (o.textContent = Math.round(Number(E) * 100) + " %"),
       this.g.audio.init(),
       (g === "master" || g === "sfx") && this.g.audio.sound("pickup"),
@@ -15290,6 +15319,25 @@ window.addEventListener("mousemove", (e) => {
   (jB = innerWidth / 2 + (e.clientX - innerWidth / 2) / f), (uB = innerHeight / 2 + (e.clientY - innerHeight / 2) / f), (xg = !0);
 });
 window.addEventListener("pointerdown", () => T.init());
+// t26u: Maus-Laufen – linke Maustaste in der Arena gedrückt halten, die Figur läuft zum Mauszeiger.
+// Nur echte Maus (nicht Touch/Stift), nur im Kampf, nicht auf Knöpfen/Menüs; Tastatur hat Vorrang.
+const MWALK = { on: !1, id: -1 };
+function mouseWalkOk() {
+  return eA.data.settings.mouseMove !== !1;
+}
+window.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.button !== 0 || !ag() || !mouseWalkOk()) return;
+  if (e.target?.closest?.("button,input,a,select,label,[data-action],.modal,.modal-wrap,.kx,.kx-modal")) return;
+  const f = overscanFactor();
+  (jB = innerWidth / 2 + (e.clientX - innerWidth / 2) / f), (uB = innerHeight / 2 + (e.clientY - innerHeight / 2) / f);
+  (MWALK.on = !0), (MWALK.id = e.pointerId), document.body.classList.add("ns-mwalk");
+});
+const mouseWalkStop = () => {
+  (MWALK.on = !1), (MWALK.id = -1), document.body.classList.remove("ns-mwalk");
+};
+window.addEventListener("pointerup", (e) => e.pointerType === "mouse" && e.button === 0 && mouseWalkStop());
+window.addEventListener("pointercancel", (e) => e.pointerId === MWALK.id && mouseWalkStop());
+window.addEventListener("blur", mouseWalkStop);
 function YB(e, A = 0) {
   const g = lB[A],
     B = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[A];
@@ -15493,6 +15541,18 @@ function HB(e) {
       M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
       r = Math.max(1, Math.hypot(U, M));
     (K.input.x = U / r), (K.input.y = M / r);
+    // t26u: Maus-Laufen (nur wenn keine Taste gedrückt ist): sanft anlaufen, nah am Zeiger stehen bleiben
+    if (MWALK.on && !U && !M) {
+      if (!ag() || !mouseWalkOk()) mouseWalkStop();
+      else if (K.player) {
+        const w = OA.worldMouse(jB, uB),
+          dx = w.x - K.player.x,
+          dy = w.y - K.player.y,
+          d = Math.hypot(dx, dy),
+          k = d < 10 ? 0 : Math.min(1, (d - 10) / 50);
+        (K.input.x = k ? (dx / d) * k : 0), (K.input.y = k ? (dy / d) * k : 0);
+      }
+    }
     const Y = qA[0];
     Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, 0);
   }

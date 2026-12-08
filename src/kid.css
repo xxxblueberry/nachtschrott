@@ -1155,3 +1155,298 @@ body #ui:not(#_):not(#__):not(#k1) .shop-screen.nw :is(.nw-title, .nw-sub, .nw-t
 
 /* t23u: auf dem Handy quer blieb „WELLE n · ÜBERSTANDEN“ in 292 px Breite und brach um, die zweite Zeile lag hinter den Karten */
 body[data-ns="flat"] #ui:not(#_):not(#__) .nw.nwa .nw-tagline { width: auto !important; max-width: none !important; white-space: nowrap !important; }
+/* ===== t26u: Einstellungen neu – klare Karten-Zeilen, große Regler, ohne Scrollen ===== */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tabs {
+  gap: calc(6 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab {
+  gap: calc(10 * var(--u));
+  min-width: calc(128 * var(--u));
+  padding: 0 calc(14 * var(--u)) 0 calc(10 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab .icon {
+  width: max(24px, calc(30 * var(--u)));
+  height: max(24px, calc(30 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab.sel {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+  border-color: #ffc27a;
+  color: #2a1606;
+  box-shadow: 0 calc(3 * var(--u)) 0 #8a4512;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-content: stretch;
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));
+}
+/* Maus-Laufen gibt es auf Touch-Geräten nicht */
+body.touch-device #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow.kx-mouse {
+  display: none;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(4 * var(--u)) calc(7 * var(--u));
+  border-bottom: 2px solid var(--c-line);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead .icon {
+  width: max(22px, calc(26 * var(--u)));
+  height: max(22px, calc(26 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead h3 {
+  margin: 0;
+  font: 800 max(20px, calc(23 * var(--u))) / 1 var(--f-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-orange);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-slist {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-height: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow {
+  flex: 1 1 0;
+  max-height: calc(62 * var(--u));
+  min-height: 38px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  padding: calc(3 * var(--u)) calc(10 * var(--u)) calc(3 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: var(--c-card);
+  border: 2px solid var(--c-line);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow:hover {
+  border-color: rgba(255, 154, 60, 0.45);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow > span:first-child {
+  flex: none;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(3 * var(--u));
+  min-width: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl b {
+  font: 800 max(16px, calc(17 * var(--u))) / 1.1 var(--f-body);
+  color: var(--c-cream);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl small {
+  font: 600 max(12px, calc(12.5 * var(--u))) / 1.2 var(--f-body);
+  color: var(--c-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(10 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings :is(.kx-rng, .kx-seg) .kx-ctl {
+  width: min(calc(310 * var(--u)), 48vw);
+}
+/* Schieberegler: dicke Spur mit orangem Füllstand, großer Knopf */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: max(30px, calc(30 * var(--u)));
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --tr: max(10px, calc(12 * var(--u)));
+  --th: max(24px, calc(26 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-webkit-slider-runnable-track {
+  height: var(--tr);
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--c-orange) var(--p, 50%), #4a4038 var(--p, 50%));
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--th);
+  height: var(--th);
+  margin-top: calc((var(--tr) - var(--th)) / 2);
+  border-radius: 50%;
+  background: var(--c-cream);
+  border: max(3px, calc(3 * var(--u))) solid var(--c-orange);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-track {
+  height: var(--tr);
+  border-radius: 99px;
+  background: #4a4038;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-progress {
+  height: var(--tr);
+  border-radius: 99px;
+  background: var(--c-orange);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-thumb {
+  width: var(--th);
+  height: var(--th);
+  border-radius: 50%;
+  background: var(--c-cream);
+  border: 3px solid var(--c-orange);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]:focus-visible {
+  outline: 3px solid var(--c-orange);
+  outline-offset: 3px;
+  border-radius: 99px;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng output {
+  flex: 0 0 max(50px, calc(54 * var(--u)));
+  text-align: right;
+  font: 800 max(16px, calc(18 * var(--u))) / 1 var(--f-head);
+  color: var(--c-cream);
+}
+/* Schalter mit An/Aus-Beschriftung */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw {
+  --sh: max(32px, calc(34 * var(--u)));
+  position: relative;
+  display: block;
+  width: calc(var(--sh) * 2.25);
+  height: var(--sh);
+  border-radius: 99px;
+  background: #4a4038;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw:after {
+  top: 50%;
+  left: 4px;
+  width: calc(var(--sh) - 8px);
+  height: calc(var(--sh) - 8px);
+  transform: translateY(-50%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  transition: left 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw:after {
+  left: calc(100% - var(--sh) + 4px);
+  transform: translateY(-50%);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font: 800 max(13px, calc(14 * var(--u))) / 1 var(--f-head);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: opacity 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em:first-child {
+  left: calc(var(--sh) * 0.32);
+  color: #2a1606;
+  opacity: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em:last-child {
+  right: calc(var(--sh) * 0.32);
+  color: var(--c-dim);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw em:first-child {
+  opacity: 1;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw em:last-child {
+  opacity: 0;
+}
+/* Auswahl-Leiste (Sprache, Qualität, Größe, TV-Rand) */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-segs {
+  display: flex;
+  width: 100%;
+  gap: calc(3 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--c-line);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: max(32px, calc(32 * var(--u)));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(6 * var(--u));
+  border-radius: 99px;
+  font: 800 max(14px, calc(15 * var(--u))) / 1 var(--f-head);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-cream);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg:hover:not(.sel) {
+  background: rgba(243, 234, 214, 0.1);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg.sel {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+  color: #2a1606;
+  box-shadow: 0 2px 0 #8a4512;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-act .kx-btn {
+  min-width: max(110px, calc(120 * var(--u)));
+  min-height: max(32px, calc(34 * var(--u)));
+  height: max(32px, calc(34 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-savenote {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  flex: 0 0 auto;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: rgba(255, 154, 60, 0.12);
+  border: 2px solid rgba(255, 154, 60, 0.35);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set-save .kx-srow {
+  flex: 0 1 calc(62 * var(--u));
+}
+/* niedrige Handys quer: Hinweise und Kopf schlanker, damit nichts scrollt */
+@media (max-height: 430px) {
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set {
+    gap: 5px;
+    padding: 7px 9px 9px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead {
+    padding-bottom: 4px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead h3 {
+    font-size: 18px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-slist {
+    gap: 4px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow {
+    min-height: 34px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl b {
+    font-size: 15px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl small {
+    font-size: 11.5px;
+  }
+}
