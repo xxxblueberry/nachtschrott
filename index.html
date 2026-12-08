@@ -4,6 +4,24 @@ const NS_DEV = "nachtschrott-dev-v1";
 // ===== CrazyGames-SDK v3 + Speicher-Adapter =====
 // Läuft das Spiel in einem iframe (z. B. auf CrazyGames) oder mit ?cg=1, wird das SDK geladen.
 // Speichern über SDK.data (gleiche API wie localStorage), sonst localStorage. Ohne SDK läuft alles wie bisher.
+// ===== Eigene gezeichnete Symbole (keine Emoji-/Handy-Zeichen) – Kreide-/Schrott-Stil, Farbe über currentColor =====
+const ICO = (() => {
+  const sv = (d, extra = "") => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
+  const ink = 'stroke="#1a1208" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+  return {
+    star: sv(`<path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor" ${ink}/>`),
+    left: sv(`<path d="M15.5 4.5L7 12l8.5 7.5z" fill="currentColor" ${ink}/>`),
+    right: sv(`<path d="M8.5 4.5L17 12l-8.5 7.5z" fill="currentColor" ${ink}/>`),
+    up: sv(`<path d="M4.5 15.5L12 7l7.5 8.5z" fill="currentColor" ${ink}/>`),
+    down: sv(`<path d="M4.5 8.5L12 17l7.5-8.5z" fill="currentColor" ${ink}/>`),
+    back: sv(`<path d="M20 12H6m5-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    rise: sv(`<path d="M12 20V6m-6 5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    go: sv(`<path d="M6 18L18 6m-9 0h9v9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    bolt: sv(`<path d="M14.5 1.5L3.5 14h7.2l-2 8.5L20.5 9.5h-7.3z" fill="currentColor" ${ink}/>`),
+    heart: sv(`<path d="M12 20.5s-8-4.9-8-10.6C4 7 6 5 8.4 5c1.6 0 2.9.9 3.6 2.2C12.7 5.9 14 5 15.6 5 18 5 20 7 20 9.9c0 5.7-8 10.6-8 10.6z" fill="currentColor" ${ink}/>`),
+    scrap: '<i class="nsi ico-scrap" style="--i:1" aria-hidden="true"></i>',
+  };
+})();
 const PLAT = {
   sdk: null,
   env: "none",
@@ -94,7 +112,7 @@ const DEV_KEY = NS_DEV,
       { k: "deckkraft", label: "Deckkraft", min: 0, max: 1.5, def: 0.8 },
       { k: "tempo", label: "Tempo", min: 0, max: 3, def: 0.55 },
       { k: "drift", label: "Drift & Wirbel", min: 0, max: 3, def: 0.55 },
-      { k: "waerme", label: "Farbe kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
+      { k: "waerme", label: "Farbe kalt – warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
     ] },
     { id: "licht", name: "Licht & Lampen", hint: "Glühbirnen, Lichtkegel, Fackeln", items: [
       { k: "flackern", label: "Lampenflackern (Menü, Werkstatt)", min: 0, max: 3, def: 0.6 },
@@ -106,7 +124,7 @@ const DEV_KEY = NS_DEV,
       { k: "helligkeit", label: "Helligkeit", min: 0.5, max: 1.5, def: 1 },
       { k: "kontrast", label: "Kontrast", min: 0.5, max: 1.5, def: 1 },
       { k: "saettigung", label: "Sättigung", min: 0, max: 2, def: 1 },
-      { k: "farbton", label: "Farbstich kalt ↔ warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
+      { k: "farbton", label: "Farbstich kalt – warm", min: 0, max: 1, step: 0.02, def: 0.5, fmt: "temp" },
       { k: "vignette", label: "Vignette", min: 0, max: 2, def: 0.1 },
       { k: "koernung", label: "Filmkorn", min: 0, max: 1, def: 0 },
     ] },
@@ -319,9 +337,9 @@ function devPanelHTML() {
       })
       .join("");
     const n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length;
-    return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">↺</button></summary><div class="dev-body">${rows}</div></details>`;
+    return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">${ICO.back}</button></summary><div class="dev-body">${rows}</div></details>`;
   }).join("");
-  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">✕</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
+  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">X</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
 }
 function devRender() {
   const p = document.getElementById("devmenu");
@@ -822,8 +840,128 @@ function natBuild(i, N, J) {
     plate = { id, w: Wo, h: Ho, x: -Wo / 2, y: -Ho / 2, colliders, lights: (N.lights || []).map((l) => [l[0] * f, l[1] * fy, l[2] * f, l[3] || "#ffb45a"]), ark: i, poly, fx: null, anim: N.anim || {}, sun: (N.sun || []).map((q) => [q[0] * f, q[1] * fy, q[2] * f]), canvas: null, size: Wo + "x" + Ho, nat: { ground: J.ground, tile: N.tile * f, floor, shadows, out } };
   return Z.set("arena-" + id + "-occ", occ), plate;
 }
+// Index des ersten bewegten Bodenteils (Lava/Glanz); alles davor ist statisch und darf gebacken werden
+function natCut(N) {
+  if (N.cut == null) {
+    const i = N.floor.findIndex((o) => o.m);
+    N.cut = i < 0 ? N.floor.length : i;
+  }
+  return N.cut;
+}
+function natPat(A, O, key, im, tile, ox, oy) {
+  if (!O[key]) {
+    O[key] = A.createPattern(im, "repeat");
+    const s = tile / im.naturalWidth;
+    O[key].setTransform && O[key].setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
+  }
+  return O[key];
+}
+// Leistung: Der Arena-Boden (Grundmuster + ~50–110 Bodenbilder + Schatten) wird einmal in 512er-Kacheln gebacken und
+// danach pro Bild nur noch als wenige Kacheln kopiert. Kacheln haben 2 px Rand (keine Nähte), werden nach Bedarf gebaut
+// (höchstens 2 pro Bild, sonst alte Auflösung als Ersatz) und bei knappem Speicher die ältesten verworfen.
+const NATTILE = { size: 512, built: 0, budget: 0 };
 function natFloor(A, g, vx, vy, vw, vh) {
+  const N = g.nat;
+  if (natFloor.off || !N.ground || !N.ground.naturalWidth) return natFloorDraw(A, g, vx, vy, vw, vh, 0);
+  const x0 = Math.max(g.x, vx),
+    y0 = Math.max(g.y, vy),
+    x1 = Math.min(g.x + g.w, vx + vw),
+    y1 = Math.min(g.y + g.h, vy + vh);
+  if (x1 <= x0 || y1 <= y0) return;
+  const tr = A.getTransform(),
+    ps = tr.a;
+  if (!(ps > 0.05) || Math.abs(tr.b) > 1e-6 || Math.abs(tr.c) > 1e-6) return natFloorDraw(A, g, vx, vy, vw, vh, 0);
+  let C = N.tc;
+  if (!C || Math.abs(C.ps - ps) / ps > 0.15) {
+    // neue Auflösung: alte Kacheln bleiben als Ersatz, bis die neuen fertig sind
+    const want = Math.min(2.5, Math.max(0.25, Math.round(ps * 8) / 8));
+    (N.tcOld = C), (C = N.tc = { ps: want, tiles: new Map(), px: 0 });
+  }
+  const S = NATTILE.size,
+    O = N.out;
+  // fließendes Wasser liegt unter den Kacheln (die Kacheln sind dort durchsichtig)
+  O && O.flow && O.im && O.im.naturalWidth && natFloorDraw(A, g, vx, vy, vw, vh, 2.5);
+  const frame = (NATTILE.frame = (NATTILE.frame || 0) + 1);
+  let budget = C.tiles.size || N.tcOld ? 2 : 99;
+  const ix0 = Math.floor((x0 - g.x) / S),
+    ix1 = Math.floor((x1 - g.x - 1e-3) / S),
+    iy0 = Math.floor((y0 - g.y) / S),
+    iy1 = Math.floor((y1 - g.y - 1e-3) / S),
+    snap = Math.abs(ps - C.ps) < 1e-3;
+  for (let iy = iy0; iy <= iy1; iy++)
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const k = ix + "," + iy;
+      let t = C.tiles.get(k);
+      if (!t) {
+        const old = N.tcOld && N.tcOld.tiles.get(k);
+        if (old && budget <= 0) {
+          natTileDraw(A, tr, old, N.tcOld.ps, g, ix, iy, !1), (old.f = frame);
+          continue;
+        }
+        (t = natTileBuild(g, C, ix, iy)), budget--;
+      } else C.tiles.delete(k), C.tiles.set(k, t);
+      (t.f = frame), natTileDraw(A, tr, t, C.ps, g, ix, iy, snap);
+    }
+  // Vorrat: eine Kachel rund um die Sicht vorbauen, damit beim Laufen nichts nachgebaut werden muss
+  if (budget > 0)
+    outer: for (let iy = iy0 - 1; iy <= iy1 + 1; iy++)
+      for (let ix = ix0 - 1; ix <= ix1 + 1; ix++) {
+        if (ix < 0 || iy < 0 || ix * S >= g.w || iy * S >= g.h) continue;
+        const k = ix + "," + iy;
+        if (!C.tiles.has(k)) {
+          natTileBuild(g, C, ix, iy).f = frame;
+          break outer;
+        }
+      }
+  // Speicher begrenzen (Handy ~10 Mio. Pixel, PC ~22 Mio.)
+  const lim = (PLAT.isTouch?.() ? 10 : 22) * 1e6;
+  if (C.px > lim)
+    for (const [k, t] of C.tiles) {
+      if (C.px <= lim * 0.8 || t.f === frame) break;
+      C.tiles.delete(k), (C.px -= t.c.width * t.c.height), (t.c.width = t.c.height = 0);
+    }
+  N.tcOld && budget > 0 && C.tiles.size >= (ix1 - ix0 + 1) * (iy1 - iy0 + 1) && (N.tcOld = null);
+  natFloorDraw(A, g, vx, vy, vw, vh, 2);
+  N.tintBaked = natTintable(g) ? NATTILE.frame : -1;
+}
+function natTileBuild(g, C, ix, iy) {
+  const S = NATTILE.size,
+    ps = C.ps,
+    pad = 2 / ps,
+    wx = g.x + ix * S - pad,
+    wy = g.y + iy * S - pad,
+    n = Math.ceil((S + 2 * pad) * ps),
+    c = document.createElement("canvas");
+  (c.width = c.height = n);
+  const t = c.getContext("2d");
+  (t.imageSmoothingEnabled = !0), (t.imageSmoothingQuality = "medium"), t.setTransform(ps, 0, 0, ps, -wx * ps, -wy * ps);
+  natFloorDraw(t, g, wx, wy, S + 2 * pad, S + 2 * pad, 1);
+  // Nacht-Abdunklung gleich mit einbacken (spart eine Vollbild-Füllung je Bild), wenn nichts Bewegtes darunter liegt
+  natTintable(g) && (t.setTransform(1, 0, 0, 1, 0, 0), (t.globalCompositeOperation = "source-atop"), (t.fillStyle = natTint()), t.fillRect(0, 0, n, n));
+  const T = { c, f: 0 };
+  return C.tiles.set(ix + "," + iy, T), (C.px += n * n), NATTILE.built++, T;
+}
+function natTint() {
+  return IA[K.map]?.env === "vent" ? "rgba(25,16,24,0.16)" : "rgba(12,23,42,0.20)";
+}
+function natTintable(g) {
+  const N = g.nat;
+  return !(N.out && N.out.flow) && natCut(N) >= N.floor.length;
+}
+function natTileDraw(A, tr, T, ps, g, ix, iy, snap) {
+  const S = NATTILE.size,
+    pad = 2 / ps,
+    wx = g.x + ix * S - pad,
+    wy = g.y + iy * S - pad;
+  if (snap) {
+    // 1:1 auf ganze Bildschirmpixel – scharf und ohne Filterkosten
+    A.save(), A.setTransform(1, 0, 0, 1, Math.round(tr.a * wx + tr.e), Math.round(tr.d * wy + tr.f)), A.drawImage(T.c, 0, 0), A.restore();
+  } else A.drawImage(T.c, wx, wy, T.c.width / ps, T.c.height / ps);
+}
+// mode 0 = alles direkt (Rückfall), 1 = nur statische Teile (in eine Kachel backen), 2 = nur bewegte Teile über den Kacheln
+function natFloorDraw(A, g, vx, vy, vw, vh, mode = 0) {
   const N = g.nat,
+    cut = natCut(N),
     x0 = Math.max(g.x, vx),
     y0 = Math.max(g.y, vy),
     x1 = Math.min(g.x + g.w, vx + vw),
@@ -834,10 +972,19 @@ function natFloor(A, g, vx, vy, vw, vh) {
     const s = N.tile / N.ground.naturalWidth;
     N.pat.setTransform && N.pat.setTransform(new DOMMatrix([s, 0, 0, s, g.x, g.y]));
   }
-  (A.fillStyle = N.pat || "#d9a866"), A.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const pat = mode === 1 ? natPat(A, N, "tp", N.ground, N.tile, g.x, g.y) : N.pat;
+  mode !== 2 && ((A.fillStyle = pat || "#d9a866"), A.fillRect(x0, y0, x1 - x0, y1 - y0));
   // t149: runde Arenen – außerhalb der Ellipse eigener Boden (Stufen/Stein)
   const O = N.out;
-  if (O && O.im && O.im.naturalWidth) {
+  if (O && O.im && O.im.naturalWidth && mode === 1) {
+    // Kachel: ruhiges Wasser/Stein mitbacken; fließendes Wasser ausstanzen (wird jedes Bild darunter gezeichnet)
+    A.save(), A.beginPath(), A.rect(x0, Math.max(y0, O.top), x1 - x0, y1 - Math.max(y0, O.top));
+    if (O.ell) { const [cx, cy, rx, ry] = O.ell; A.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); }
+    else if (O.rect) { const [ax, ay, bx, by] = O.rect; A.moveTo(ax, ay), A.lineTo(ax, by), A.lineTo(bx, by), A.lineTo(bx, ay), A.closePath(); }
+    A.clip("evenodd");
+    O.flow ? ((A.globalCompositeOperation = "destination-out"), (A.fillStyle = "#000")) : (A.fillStyle = natPat(A, O, "tp", O.im, O.tile, g.x, g.y));
+    A.fillRect(x0, y0, x1 - x0, y1 - y0), A.restore();
+  } else if (O && O.im && O.im.naturalWidth && (mode === 0 || (mode === 2.5 && O.flow))) {
     // t149: außerhalb Ellipse (runde Halle) oder außerhalb Rechteck (Kai/Klippe); flow = Wasser zieht langsam + Glanzebene pulsiert
     if (!O.pat) O.pat = A.createPattern(O.im, "repeat");
     const T = O.flow && !natFloor.rm ? natFloor.T || 0 : 0,
@@ -848,7 +995,8 @@ function natFloor(A, g, vx, vy, vw, vh) {
     A.save(), A.beginPath(), A.rect(x0, Math.max(y0, O.top), x1 - x0, y1 - Math.max(y0, O.top));
     if (O.ell) { const [cx, cy, rx, ry] = O.ell; A.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); }
     else if (O.rect) { const [ax, ay, bx, by] = O.rect; A.moveTo(ax, ay), A.lineTo(ax, by), A.lineTo(bx, by), A.lineTo(bx, ay), A.closePath(); }
-    A.clip("evenodd"), (A.fillStyle = O.pat), A.fillRect(x0, y0, x1 - x0, y1 - y0);
+    mode === 0 ? A.clip("evenodd") : A.beginPath();
+    (A.fillStyle = O.pat), A.fillRect(x0, y0, x1 - x0, y1 - y0);
     if (O.gl && O.gl.naturalWidth && O.flow && !natFloor.rm) {
       O.gp || (O.gp = A.createPattern(O.gl, "repeat"));
       const sg = O.tile / O.gl.naturalWidth;
@@ -858,12 +1006,14 @@ function natFloor(A, g, vx, vy, vw, vh) {
     A.restore();
   }
   // t149: Lava/Wasser – zwei Glanz-Ebenen im Wechsel (m 1/2), wie t144
+  if (mode === 2.5) return;
   const T = natFloor.T || 0,
     rm = natFloor.rm,
     lava = g.anim && g.anim.lava,
     ph = 0.5 + 0.5 * Math.sin(T * (lava ? 1.3 : 1.9)),
     dx = Math.sin(T * 0.7) * (lava ? 6 : 10);
-  for (const o of N.floor) {
+  for (let fi = mode === 2 ? cut : 0, fe = mode === 1 ? cut : N.floor.length; fi < fe; fi++) {
+    const o = N.floor[fi];
     const r = o.rot ? Math.hypot(o.w, o.h) / 2 : 0,
       cx = o.x + o.w / 2,
       cy = o.y + o.h / 2;
@@ -881,6 +1031,7 @@ function natFloor(A, g, vx, vy, vw, vh) {
     else A.drawImage(o.im, o.x, o.y, o.w, o.h);
     o.a < 1 && (A.globalAlpha = 1);
   }
+  if ((mode === 1 && cut < N.floor.length) || (mode === 2 && cut >= N.floor.length)) return;
   const sh = natShadow();
   for (const [x, y, rx, ry] of N.shadows) x + rx < x0 || x - rx > x1 || y + ry < y0 || y - ry > y1 || A.drawImage(sh, x - rx, y - ry, rx * 2, ry * 2);
 }
@@ -2456,11 +2607,11 @@ const IA = [
     { id: "leuchtturm", name: "Leuchtturmklippe", subtitle: "WIND, GRAS UND EIN LETZTES LICHT.", desc: "Grasige Klippe mit Leuchtturm, Holzzaun und Felsbrocken, rundum das Meer. Heilblüten öffnen heilende Zonen. Endgegner: Mondmutter.", boss: 10, color: "#efb08a", floor: ["#6f8a3d", "#8ea64c", "#26321a"], mechanic: "Heilblüten · 4 LP / Sek.", env: "flower" },
   ],
   yo = [
-    { name: "Sturmläufer", color: "#f0b07c", sigil: "➤" },
-    { name: "Artillerist", color: "#d8a6f1", sigil: "✦" },
-    { name: "Wildwuchs", color: "#a4da9a", sigil: "✚" },
-    { name: "Eisenhaut", color: "#a2d3ed", sigil: "⬡" },
-    { name: "Phasenspringer", color: "#f3d78e", sigil: "◈" },
+    { name: "Sturmläufer", color: "#f0b07c", sigil: "" },
+    { name: "Artillerist", color: "#d8a6f1", sigil: "" },
+    { name: "Wildwuchs", color: "#a4da9a", sigil: "" },
+    { name: "Eisenhaut", color: "#a2d3ed", sigil: "" },
+    { name: "Phasenspringer", color: "#f3d78e", sigil: "" },
   ],
   CA = [
     {
@@ -2541,6 +2692,47 @@ _.push({
   benefits: "Alle Waffen · sichtbare Flug- und Angriffsreichweite",
 });
 const F = "#0c101a";
+let BURN_PATH = null;
+// ===== Schadenszahlen als fertige Bilder (Leistung) =====
+const NUMK = 2.5,
+  NUMS = new Map();
+function numFont(l, big) {
+  return `900 ${l.crit ? (big ? 34 : 29) : big ? 23 : 18}px "Barlow Condensed",Figtree,system-ui`;
+}
+function numStyle(i, l, big) {
+  (i.font = numFont(l, big)), (i.textAlign = "center"), (i.lineJoin = "round"), (i.strokeStyle = l.crit ? "#2a0f00" : "#0b0c0e"), (i.lineWidth = l.crit ? 5 : 3.5);
+}
+function critGrad(i) {
+  const gr = i.createLinearGradient(0, -22, 0, 4);
+  return gr.addColorStop(0, "#fff3c4"), gr.addColorStop(0.45, "#ffc21a"), gr.addColorStop(1, "#ff7a1a"), gr;
+}
+function numSprite(l, big) {
+  l._trOf !== l.text && ((l._tr = I18N.tr(l.text)), (l._trOf = l.text));
+  const txt = l._tr,
+    key = (l.crit ? "c" : l.color) + (big ? "B" : "") + txt;
+  let S = NUMS.get(key);
+  if (S) return S;
+  const f = numFont(l, big);
+  // Schrift noch nicht geladen: direkt zeichnen und nicht zwischenspeichern
+  if (document.fonts && !document.fonts.check(f)) return null;
+  const c = document.createElement("canvas"),
+    x = c.getContext("2d");
+  x.font = f;
+  const m = x.measureText(txt),
+    size = l.crit ? (big ? 34 : 29) : big ? 23 : 18,
+    pad = 6,
+    wW = Math.ceil(m.width + pad * 2 + 6),
+    hW = Math.ceil(size * 1.25 + pad * 2);
+  (c.width = Math.ceil(wW * NUMK)), (c.height = Math.ceil(hW * NUMK));
+  const ax = wW / 2,
+    ay = size * 0.95 + pad;
+  x.setTransform(NUMK, 0, 0, NUMK, ax * NUMK, ay * NUMK), numStyle(x, l, big), x.strokeText(txt, 0, 0);
+  (x.fillStyle = l.crit ? critGrad(x) : l.color), x.fillText(txt, 0, 0);
+  S = { c, ax: ax * NUMK, ay: ay * NUMK };
+  if (NUMS.size > 400) for (const k of NUMS.keys()) { NUMS.delete(k); if (NUMS.size <= 300) break; }
+  return NUMS.set(key, S), S;
+}
+
 class X {
   constructor(A) {
     this.c = A;
@@ -3483,7 +3675,13 @@ class To {
         E.connect(A.destination),
         (this.limiter = E),
         this.sfxBus.connect(this.out),
-        this.musicBus.connect(this.duckBus),
+        // Musik nach geschaffter Runde „hinter der Wand“: Tiefpass + leiser (siehe update(), this.muffle)
+        (this.musicLP = A.createBiquadFilter()),
+        (this.musicLP.type = "lowpass"),
+        (this.musicLP.frequency.value = 20000),
+        (this.musicLP.Q.value = 0.7),
+        this.musicBus.connect(this.musicLP),
+        this.musicLP.connect(this.duckBus),
         this.ambBus.connect(this.duckBus),
         this.duckBus.connect(this.out),
         this.uiBus.connect(this.out);
@@ -3500,7 +3698,7 @@ class To {
         this.reverbBus.connect(o),
         o.connect(this.out),
         this.update(),
-        this.loadBank("core").then(() => this.loadBank("combat"));
+        this.loadBank("core").then(() => (this.prefetchMusic("combat"), this.loadBank("combat")));
     }
     this.ctx.state === "suspended" && this.ctx.resume().catch(() => {});
   }
@@ -3514,8 +3712,11 @@ class To {
       this.uiBus?.gain.setTargetAtTime(B(A.uiVolume, 0.65) * dm.menue, g, 0.04),
       this.sfxBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * dm.effekte, g, 0.04),
       this.ambBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * 0.55 * dm.ambiente, g, 0.1),
-      this.musicBus?.gain.setTargetAtTime(B(A.music, 0.32) * (this.combat ? 1 : 0.72) * dm.musik, g, 0.1);
+      this.musicBus?.gain.setTargetAtTime(B(A.music, 0.32) * (this.muffle ? 0.3 : this.combat ? 1 : 0.72) * dm.musik, g, this.muffle ? 0.35 : 0.2);
+    // dumpf: Tiefpass auf ~600 Hz; zurück auf offen, sobald die nächste Welle läuft
+    this.musicLP && this.musicLP.frequency.setTargetAtTime(this.muffle ? 600 : 20000, g, this.muffle ? 0.25 : 0.35);
   }
+  muffle = !1;
   async loadBank(A) {
     if (!this.ctx || this.banks[A] === "loading" || this.banks[A] === "ready") return;
     if (location.protocol === "file:") {
@@ -3591,11 +3792,14 @@ class To {
         I.start(),
         (this.musicTrack = { kind: A, src: I, gain: C });
     };
-    this.musicBuffers.has(A)
-      ? o(this.musicBuffers.get(A))
-      : this.fetchBuffer("music_" + A).then((i) => {
-          this.musicBuffers.set(A, i ?? null), o(i);
-        });
+    this.musicBuffers.has(A) ? o(this.musicBuffers.get(A)) : this.prefetchMusic(A).then(o);
+  }
+  // Musik vorab laden und dekodieren (im Menü), damit der Kampfstart nicht auf 1 MB Musik wartet
+  musicLoads = {};
+  prefetchMusic(A) {
+    if (!this.ctx) return Promise.resolve(null);
+    if (this.musicBuffers.has(A)) return Promise.resolve(this.musicBuffers.get(A));
+    return (this.musicLoads[A] ??= this.fetchBuffer("music_" + A).then((i) => (this.musicBuffers.set(A, i ?? null), i)));
   }
   setAmbience(A, g = 1) {
     if (!this.ctx || !this.ambBus) return;
@@ -9496,7 +9700,7 @@ class mi {
     (s.stars[id] = n), (this.runStars = (this.runStars | 0) + 1);
     const fresh = UNL.keys(s).filter((k) => !before.includes(k));
     (this.newUnlocks = (this.newUnlocks || []).concat(fresh)), this.save.write();
-    this.onToast("★".repeat(n) + " " + L("New star!", "Neuer Stern!") + (fresh.length ? " · " + L("Unlocked", "Freigeschaltet") + ": " + fresh.map((k) => UNL.label(k)).join(", ") : ""));
+    this.onToast(L(`New star! (${n} of 3)`, `Neuer Stern! (${n} von 3)`) + (fresh.length ? " · " + L("Unlocked", "Freigeschaltet") + ": " + fresh.map((k) => UNL.label(k)).join(", ") : ""));
   }
   makeShop() {
     for (
@@ -10598,22 +10802,45 @@ class FC {
       (hQ.fillStyle = hG),
       hQ.fillRect(0, 0, g, B);
   }
-  // Auflösung: im Menü begrenzt; im Kampf (Auto) zusätzlich nach Bildzeit geregelt (dynScale 0,5…1)
+  // Auflösung: im Menü begrenzt; im Kampf (Auto) zusätzlich geregelt (dynScale 0,75…1, Stufen 1 / 0,875 / 0,75).
+  // Gemessen wird über 2-s-Fenster: mittlerer Bildabstand UND Zeichen- bzw. Logikzeit. Ein 75/100/120/144-Hz-Bildschirm
+  // liefert kurze Abstände und gilt damit nie als „langsam“; herunter nur, wenn das Spiel wirklich unter ~48 fps fällt
+  // und nicht die Spiellogik schuld ist. Nach jeder Änderung 4 s Ruhe, hoch erst nach 6 s stabil schnell (Hysterese).
   dynScale = 1;
-  dynSlow = 0;
-  dynFast = 0;
+  dynWin = { n: 0, t: 0, ren: 0, upd: 0, fast: 0, hold: 0 };
   get targetDpr() {
     const px = Math.max(1, (this.viewport?.width || 1280) * (this.viewport?.height || 720));
     if (this.mode === "menu") return Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / px));
     const A = this.game.save.data.settings.quality;
     return A === "auto" ? this.autoDpr * this.dynScale : this.autoDpr;
   }
-  updateDynScale(ms) {
-    if (this.mode === "menu" || this.game.save.data.settings.quality !== "auto" || this.game.phase !== "combat") return;
-    // ms = echte Zeit zwischen zwei gezeichneten Bildern
-    ms > 21 ? ((this.dynSlow += ms), (this.dynFast = 0)) : ms < 17.5 ? ((this.dynFast += ms), (this.dynSlow = Math.max(0, this.dynSlow - ms * 0.5))) : 0;
-    this.dynSlow > 1200 && ((this.dynScale = Math.max(0.5, this.dynScale * 0.85)), (this.dynSlow = 0));
-    this.dynFast > 5e3 && ((this.dynScale = Math.min(1, this.dynScale * 1.08)), (this.dynFast = 0));
+  noteRenderCost(renMs, frameS, updMs = 0) {
+    const W = this.dynWin;
+    if (this.mode === "menu" || this.game.save.data.settings.quality !== "auto" || document.visibilityState !== "visible") {
+      (W.n = W.t = W.ren = W.upd = 0), (W.hold = 1.5);
+      return;
+    }
+    // Level-up, Pause, Werkstatt: nicht werten, aber das laufende Fenster behalten
+    if (this.game.phase !== "combat") return;
+    if (W.hold > 0) {
+      W.hold -= frameS;
+      return;
+    }
+    if (frameS > 0.1) return; // Aussetzer (Tab, Laden, GC) nicht werten
+    (W.n++, (W.t += frameS), (W.ren += renMs), (W.upd += updMs));
+    if (W.t < 2) return;
+    const iv = (W.t / W.n) * 1e3,
+      ren = W.ren / W.n,
+      upd = W.upd / W.n;
+    (W.n = W.t = W.ren = W.upd = 0);
+    this.dynLast = { iv: +iv.toFixed(2), ren: +ren.toFixed(2), upd: +upd.toFixed(2), scale: this.dynScale };
+    if (iv > 20.8 && upd < iv * 0.5) {
+      W.fast = 0;
+      if (this.dynScale > 0.76) (this.dynScale = Math.max(0.75, this.dynScale - 0.125)), (W.hold = 4), this.dynChanges = (this.dynChanges || 0) + 1;
+    } else if (iv < 17.5 && ren < 10) {
+      W.fast += 2;
+      W.fast >= 6 && this.dynScale < 1 && ((this.dynScale = Math.min(1, this.dynScale + 0.125)), (W.fast = 0), (W.hold = 4), (this.dynChanges = (this.dynChanges || 0) + 1));
+    } else W.fast = 0;
   }
   get autoDpr() {
     const A = this.game.save.data.settings.quality;
@@ -10621,13 +10848,7 @@ class FC {
       ? 0.75
       : A === "high"
         ? Math.min(2, devicePixelRatio || 1)
-        : this.game.enemies.count > 520
-            ? 0.54
-            : this.game.enemies.count > 320
-              ? 0.6
-              : this.game.enemies.count > 180
-                ? 0.9
-                : this.game.mobile
+        : this.game.mobile
                   ? Math.min(1.2, devicePixelRatio || 1)
                   : Math.min(1.5, devicePixelRatio || 1, Math.sqrt(2.1e6 / Math.max(1, (this.viewport?.width || 1280) * (this.viewport?.height || 720))));
   }
@@ -11064,7 +11285,7 @@ class FC {
     if (
       (g.save(),
       g.translate(A.x, A.y),
-      A.spawn > 0.13 || B.ellipse(4, A.r * 0.52, A.r * (A.type >= 8 ? 1.12 : 0.9), A.r * 0.34, "#08061066", F, 0),
+      A.spawn > 0.13 || this.shadowBatch || B.ellipse(4, A.r * 0.52, A.r * (A.type >= 8 ? 1.12 : 0.9), A.r * 0.34, "#08061066", F, 0),
       A.spawn > 0)
     ) {
       if (A.spawn > 0.13) {
@@ -11134,12 +11355,38 @@ class FC {
       g.restore(),
       this.enemyStatus(A);
   }
+  // Leistung: runde Partikel nach Farbe und Deckkraft (8 Stufen) bündeln – ein Pfad je Gruppe statt je Partikel
+  particlesBatched(i, Q, I) {
+    const PB = this._pb || (this._pb = new Map());
+    for (const L of PB.values()) for (const a of L) a.length = 0;
+    I.particles.each((l) => {
+      if (l.kind === 1 || l.kind === 3) return;
+      const q = Math.round(V(l.life / l.max, 0, 1) * 8);
+      if (!q) return;
+      let L = PB.get(l.color);
+      L || PB.set(l.color, (L = [[], [], [], [], [], [], [], [], []]));
+      L[q].push(l.x, l.y, Math.max(0.1, l.size * Math.min(1, l.life * 5)), Math.max(0.1, l.size * 0.7));
+    });
+    for (const [col, L] of PB)
+      for (let q = 1; q <= 8; q++) {
+        const a = L[q];
+        if (!a.length) continue;
+        (i.globalAlpha = q / 8), i.beginPath();
+        for (let k = 0; k < a.length; k += 4) i.moveTo(a[k] + a[k + 2], a[k + 1]), i.ellipse(a[k], a[k + 1], a[k + 2], a[k + 3], 0, 0, Math.PI * 2);
+        (i.fillStyle = col), i.fill();
+      }
+    i.globalAlpha = 1;
+  }
   enemyStatus(A) {
     const g = new X(this.c);
     if (
       (A.poisonTime > 0 && g.ellipse(A.x + A.r * 0.8, A.y - 8, 3, 5, "#bfde85", F, 1),
       A.burn > 0 &&
-        g.shape(`M${A.x - A.r * 0.5 - 4} ${A.y + 14}q-3-9 3-15q-1 7 4 7q5 5-2 8Z`, "#f4be80", F, 0),
+        ((BURN_PATH ??= new Path2D("M0 0q-3-9 3-15q-1 7 4 7q5 5-2 8Z")),
+        g.c.translate(A.x - A.r * 0.5 - 4, A.y + 14),
+        (g.c.fillStyle = "#f4be80"),
+        g.c.fill(BURN_PATH),
+        g.c.translate(-(A.x - A.r * 0.5 - 4), -(A.y + 14))),
       A.slow > 0 && g.line(A.x - 5, A.y - A.r - 8, A.x + 5, A.y - A.r - 8, "#badcf2", 2),
       A.type === 7 || (A.hp < A.maxHp * 0.45 && A.r > 20))
     ) {
@@ -11499,6 +11746,8 @@ class FC {
   }
   nightGround() {
     if (this.game.climbState.active) return;
+    // in die Boden-Kacheln eingebacken (siehe natFloor) – dann hier nichts mehr zeichnen
+    if (this.paintedPlate?.nat?.tintBaked === NATTILE.frame) return;
     const c = this.c;
     c.save();
     c.fillStyle = IA[this.game.map]?.env === "vent" ? "rgba(25,16,24,0.16)" : "rgba(12,23,42,0.20)";
@@ -11860,6 +12109,8 @@ class FC {
       }
     }
     g.globalCompositeOperation = "lighter";
+    const SB = this._sb || (this._sb = new Map());
+    for (const a of SB.values()) a.length = 0;
     for (const C of B.items) {
       if (!C.active || !I(C)) continue;
       const Q = C.life / C.max;
@@ -11886,16 +12137,15 @@ class FC {
             g.restore();
           break;
         }
-        case u.Spark:
-          (g.globalAlpha = Math.min(1, Q * 1.5)),
-            (g.strokeStyle = C.color),
-            (g.lineWidth = C.size),
-            (g.lineCap = "round"),
-            g.beginPath(),
-            g.moveTo(C.x, C.y),
-            g.lineTo(C.x - C.vx * 0.03, C.y - C.vy * 0.03),
-            g.stroke();
+        case u.Spark: {
+          // gebündelt (additiv – Reihenfolge egal): Farbe × Deckkraft (8 Stufen) × Breite (0,5er-Schritte)
+          const q = Math.round(Math.min(1, Q * 1.5) * 8);
+          if (!q) break;
+          const key = C.color + "|" + q + "|" + Math.max(1, Math.round(C.size * 2));
+          let a = SB.get(key);
+          a || SB.set(key, (a = [])), a.push(C.x, C.y, C.x - C.vx * 0.03, C.y - C.vy * 0.03);
           break;
+        }
         case u.Tracer:
           if (C.variant === 1) break;
           (g.globalAlpha = Q),
@@ -11919,6 +12169,14 @@ class FC {
           break;
         }
       }
+    }
+    g.lineCap = "round";
+    for (const [key, a] of SB) {
+      if (!a.length) continue;
+      const [col, q, w] = key.split("|");
+      (g.globalAlpha = q / 8), (g.strokeStyle = col), (g.lineWidth = w / 2), g.beginPath();
+      for (let k = 0; k < a.length; k += 4) g.moveTo(a[k], a[k + 1]), g.lineTo(a[k + 2], a[k + 3]);
+      g.stroke();
     }
     (g.globalCompositeOperation = "source-over"), (g.globalAlpha = 1);
   }
@@ -12317,10 +12575,6 @@ class FC {
   render(A) {
     const g = this.viewport;
     [g.x, g.y, g.width, g.height, this.mode].join(":") !== this.viewportKey && this.resize();
-    {
-      const now = performance.now();
-      this.lastRenderAt && this.updateDynScale(now - this.lastRenderAt), (this.lastRenderAt = now);
-    }
     const E = this.targetDpr;
     if (Math.abs(this.dpr - E) > 0.08) {
       if (this.pendingDpr !== E) { this.pendingDpr = E; this.pendingDprAt = performance.now(); }
@@ -12538,6 +12792,19 @@ class FC {
     ].sort((l, w) => l.y - w.y);
     let n = 0,
       D = 0;
+    // Leistung: alle Gegner-Schatten in EINEM Pfad (statt je Gegner eigener Füllung)
+    if (c.length) {
+      i.beginPath();
+      for (const l of c) {
+        if (l.spawn > 0.13) continue;
+        const rx = Math.max(0.1, l.r * (l.type >= 8 ? 1.12 : 0.9)),
+          ry = Math.max(0.1, l.r * 0.34),
+          sx = l.x + 4,
+          sy = l.y + l.r * 0.52;
+        i.moveTo(sx + rx, sy), i.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+      }
+      (i.fillStyle = "#08061066"), i.fill(), (this.shadowBatch = !0);
+    }
     ((l) => {
       for (; n < c.length || D < G.length; ) {
         const w = c[n]?.y ?? 1 / 0,
@@ -12548,6 +12815,7 @@ class FC {
         else break;
       }
     })(1 / 0),
+      (this.shadowBatch = !1),
       I.ults.length && this.ultimates(),
       this.occludedSilhouette(0),
       I.allCompanions.forEach((l, w) => this.companion(l.x, l.y, l.angle, w)),
@@ -12624,7 +12892,9 @@ class FC {
     }
     if (
       (this.forkEffects(),
+      this.particlesBatched(i, Q, I),
       I.particles.each((l) => {
+        if (l.kind !== 1 && l.kind !== 3) return;
         (i.globalAlpha = V(l.life / l.max, 0, 1)),
           l.kind === 1
             ? (i.save(),
@@ -12648,27 +12918,20 @@ class FC {
           out = l.life < 0.18 ? 0.6 + (l.life / 0.18) * 0.4 : 1,
           w = pop * out * (l.crit ? 1.12 : 1),
           big = l._big ?? (l._big = Number(String(l.text).replace(/[^0-9]/g, "")) >= 100);
-        (i.globalAlpha = Math.min(1, l.life * 5)),
-          i.save(),
+        i.globalAlpha = Math.min(1, l.life * 5);
+        // Leistung: fertiges Zahlen-Bild (einmal gezeichnet, Umriss + Füllung) statt Schrift je Bild
+        const spr = numSprite(l, big);
+        if (spr) {
+          const k = w / NUMK;
+          i.drawImage(spr.c, l.x - spr.ax * k, l.y - spr.ay * k, spr.c.width * k, spr.c.height * k);
+          return;
+        }
+        i.save(),
           i.translate(l.x, l.y),
           i.scale(w, w),
-          (i.font = `900 ${l.crit ? (big ? 34 : 29) : big ? 23 : 18}px "Barlow Condensed",Figtree,system-ui`),
-          (i.textAlign = "center"),
-          (i.lineJoin = "round"),
-          (i.strokeStyle = l.crit ? "#2a0f00" : "#0b0c0e"),
-          (i.lineWidth = l.crit ? 5 : 3.5),
+          numStyle(i, l, big),
           i.strokeText(l.text, 0, 0);
-        if (l.crit) {
-          // Leistung: Verlauf einmal anlegen und wiederverwenden, kein shadowBlur
-          let gr = this._critGr;
-          if (!gr || this._critGrCtx !== i)
-            (gr = this._critGr = i.createLinearGradient(0, -22, 0, 4)),
-              (this._critGrCtx = i),
-              gr.addColorStop(0, "#fff3c4"),
-              gr.addColorStop(0.45, "#ffc21a"),
-              gr.addColorStop(1, "#ff7a1a");
-          i.fillStyle = gr;
-        } else i.fillStyle = l.color;
+        i.fillStyle = l.crit ? critGrad(i) : l.color;
         i.fillText(I18N.tr(l.text), 0, 0), i.restore();
       }),
       (i.globalAlpha = 1),
@@ -13301,7 +13564,7 @@ class wC {
     return `<button ${A === "pause" ? 'aria-label="Pause"' : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
   }
   header(A, g, B = "") {
-    return `<header class="header"><div><div class="eyebrow">SCRAP BUDDIES / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
+    return `<header class="header"><div><div class="eyebrow">SCRAP BUDDIES / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", `${ICO.back} Zurück`, "secondary compact")}</div></header>`;
   }
   render() {
     const A = this.g;
@@ -13478,7 +13741,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -13572,7 +13835,7 @@ class wC {
       E.climb &&
         o(
           "climb-text",
-          `${E.climbState.def.dir < 0 ? "▲" : "▼"} ${E.climbState.def.unit} ${E.climbState.metres} m`,
+          `${E.climbState.def.dir < 0 ? L("Up", "Hoch") : L("Down", "Runter")} · ${E.climbState.def.unit} ${E.climbState.metres} m`,
         );
     const I = Math.max(0, Math.ceil(E.waveLength - E.waveTime));
     o("time-text", E.bossWave && !E.bossDead && E.waveTime >= E.waveLength ? "BOSS" : String(I));
@@ -13612,7 +13875,7 @@ class wC {
       this.feelStreak = sc;
     }
     o("money-text", this.displayMoney.toString()),
-      o("supply-text", `VORRAT · ▱ ${E.scrapBudget - E.scrapDropped} / EP ${E.xpBudget - E.xpDropped}`);
+      o("supply-text", `VORRAT · ${E.scrapBudget - E.scrapDropped} / EP ${E.xpBudget - E.xpDropped}`);
     // Saft: hp-bar/xp-bar-Breiten und --cooldown der Knöpfe schreibt hudBars() jedes Bild
     const t = document.getElementById("dash-button"),
       h = document.getElementById("ability-button");
@@ -13808,7 +14071,7 @@ class wC {
         sellP = Math.round(C.price * tierCost(I.tier) * 0.4),
         dmg = Math.round(C.damage * ZA(I.tier, I.id) * A.damageScale()),
         open = this.wsSel === i;
-      return `<div class="nw-slotwrap ${open ? "open" : ""}"><button class="nw-slot inv-weapon lv${I.tier} ${performance.now() - (I.lvT ?? -9e9) < 1500 ? "lv-up" : ""} ${comb ? "nw-can" : ""} ${mut ? "nw-mut" : ""}" data-action="wsSlot" data-id="${i}" data-weapon-slot="${i}" aria-expanded="${open}" aria-label="${I.mutation || C.name} · Stufe ${iA[I.tier]}" title="${I.mutation || C.name} · Stufe ${iA[I.tier]} · ${dmg} Schaden">${x(I.id)}<span class="nw-sname">${I.mutation || C.name}</span><small style="color:${TC[I.tier]}">${iA[I.tier]}</small></button>${open ? `<div class="nw-pop"><b>${I.mutation || C.name}</b><span>STUFE ${iA[I.tier]} · ${dmg} SCHADEN</span><div>${this.button("sell", `Verkaufen +${sellP}`, "nw-mini", String(i), A.weapons.length === 1)}${comb ? this.button("combine", `↑ Stufe ${iA[I.tier + 1]} · ${combC}`, "nw-mini hot", String(i), A.money < combC) : ""}${mut ? this.button("mutation", "Mutation", "nw-mini mut", String(i)) : ""}</div></div>` : ""}</div>`;
+      return `<div class="nw-slotwrap ${open ? "open" : ""}"><button class="nw-slot inv-weapon lv${I.tier} ${performance.now() - (I.lvT ?? -9e9) < 1500 ? "lv-up" : ""} ${comb ? "nw-can" : ""} ${mut ? "nw-mut" : ""}" data-action="wsSlot" data-id="${i}" data-weapon-slot="${i}" aria-expanded="${open}" aria-label="${I.mutation || C.name} · Stufe ${iA[I.tier]}" title="${I.mutation || C.name} · Stufe ${iA[I.tier]} · ${dmg} Schaden">${x(I.id)}<span class="nw-sname">${I.mutation || C.name}</span><small style="color:${TC[I.tier]}">${iA[I.tier]}</small></button>${open ? `<div class="nw-pop"><b>${I.mutation || C.name}</b><span>STUFE ${iA[I.tier]} · ${dmg} SCHADEN</span><div>${this.button("sell", `Verkaufen +${sellP}`, "nw-mini", String(i), A.weapons.length === 1)}${comb ? this.button("combine", `${ICO.rise} Stufe ${iA[I.tier + 1]} · ${combC}`, "nw-mini hot", String(i), A.money < combC) : ""}${mut ? this.button("mutation", "Mutation", "nw-mini mut", String(i)) : ""}</div></div>` : ""}</div>`;
     }).join("");
     const st = (o) => `<div class="nw-row"><span>${_A[o]}</span><b>${lA(o, A.stats[o])}</b></div>`,
       all = ["hp", "damage", "range", "attackSpeed", "crit", "armor", "speed", "lifesteal", "bleed", "burn", "chain", "economy", "engineering"],
@@ -13835,8 +14098,8 @@ class wC {
           : tab === "s"
             ? `<div class="nw-cols nw-tabbody">${all.map(st).join("")}</div>`
             : `<div class="nw-slots">${slots}</div><div class="nw-wax-row">${wax || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div>`;
-    const next = `LOS · WELLE ${A.wave + 1} ▸`;
-    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box"><h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU ×" : "ALLE ▸", "nw-more")}</aside>${this.button("next", next, "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
+    const next = `LOS · WELLE ${A.wave + 1} ${ICO.right}`;
+    return `<section class="screen shop-screen nw nwa nw-t-${tab} ${fresh ? "nw-fresh" : ""} ${fresh && performance.now() - (globalThis.nsMomentAt ?? -1e9) < 1200 ? "nw-late" : ""}" id="nw-screen"><div class="nw-stage ns-stage"><div class="nw-box"><h1 class="nw-title">WERKSTATT</h1><i class="nw-hazard" aria-hidden="true"></i><p class="nw-tagline">WELLE ${A.wave} · ÜBERSTANDEN</p><div class="nw-money currency"><i class="nsi" style="--i:1"></i><b id="nw-money" data-from="${this.wsMoney ?? money}" data-to="${money}">${this.wsMoney ?? money}</b><span class="nw-chip">SCHROTT</span></div>${this.button("shopHelp", "? REGELN", "nw-help")}<div class="nw-tags shop-offers">${tags}</div>${this.button("reroll", `<span>⟳ NEU WÜRFELN</span><small><i class="nsi" aria-hidden="true"></i>${A.rerollCost}</small>`, "nw-reroll", "", A.money < A.rerollCost)}<p class="nw-odds" title="Waffen-Chancen"><span class="nw-odds-k">WAFFEN-CHANCEN</span> ${g.map((o, i) => iA[i + 1] + "\u00a0" + Math.round(o * 100) + "\u00a0%").join(" · ")}</p><section class="nw-arsenal inventory"><div class="nw-ahead" role="tablist">${tabBtn("w", `WAFFEN <b>${A.weapons.length} / 6</b>`)}${tabBtn("i", `GEGENSTÄNDE <b>${itemCount}</b>`)}${tabBtn("s", "WERTE")}</div>${panel}</section><aside class="nw-board owned-items"><h4>WERTE</h4>${board.map(st).join("")}${this.button("wsBuild", this.wsBuildOpen ? "ZU" : `ALLE ${ICO.right}`, "nw-more")}</aside>${this.button("next", next, "nw-next")}<p class="nw-hint">KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN</p>${
       this.wsBuildOpen
         ? `<div class="nw-sheet" role="dialog" aria-label="Dein Build"><h4>DEIN BUILD · ALLE WERTE</h4><div class="nw-cols">${all.map(st).join("")}</div><h5>GEGENSTÄNDE <small>ANTIPPEN: EIN EXEMPLAR VERKAUFEN</small></h5><div class="nw-items">${items || '<p class="nw-none">Noch keine Gegenstände.</p>'}</div><p class="nw-note">Doppelte Waffe = mindestens +1 Stufe, maximal IV. ${Math.round(A.rules.waveHeal * 100)} % Wellenheilung · Mutationen bleiben erhalten.<br>Mutationen ab III: Schraubenknecht ≥140 % Technik · Lichtgabel ≥2 Blitzsprünge</p>${this.button("wsBuild", "SCHLIESSEN ×", "nw-close")}</div>`
         : ""
@@ -14013,7 +14276,7 @@ class wC {
       .join("");
     const labels = L.rows.map((r, i) => `<div class="tb-rowlabel${r.name.length > 12 ? " tb-long" : ""}" style="--y:${L.Y[i]}px;--py:${L.PY[i] - 44}px;--d:${(0.15 + i * 0.12).toFixed(2)}s">${r.name}</div>`).join("");
     const gear = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 1.5h3.4l.5 2.6a8.3 8.3 0 0 1 2.1.9l2.2-1.5 2.4 2.4-1.5 2.2c.4.7.7 1.4.9 2.1l2.6.5v3.4l-2.6.5a8.3 8.3 0 0 1-.9 2.1l1.5 2.2-2.4 2.4-2.2-1.5a8.3 8.3 0 0 1-2.1.9l-.5 2.6h-3.4l-.5-2.6a8.3 8.3 0 0 1-2.1-.9l-2.2 1.5-2.4-2.4 1.5-2.2a8.3 8.3 0 0 1-.9-2.1l-2.6-.5v-3.4l2.6-.5c.2-.7.5-1.4.9-2.1L3.1 5.9l2.4-2.4 2.2 1.5c.7-.4 1.4-.7 2.1-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>`;
-    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">SCRAP BUDDIES / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>▼</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>←</i>Zurück</button></footer></div></div></div></section>`;
+    return `<section class="screen tb-screen ${this.tbIntro ? "tb-intro" : ""}" id="tb-screen"><div class="tb-dim"></div><div class="tb-fit"><div class="tb-stage" id="tb-stage"><div class="tb-cone"></div><div class="tb-bulb"></div><div class="tb-board" id="tb-board"><header class="tb-head"><div class="tb-eyebrow">SCRAP BUDDIES / WERKSTATT</div><h2>TALENTBAUM</h2><i class="tb-hazard"></i></header>${labels}${segs}${nodes}<div class="tb-fx" id="tb-fx"></div></div><div class="tb-wallet" title="Talentpunkte"><b id="tb-points">${A.points}</b>${gear}</div><div class="tb-side"><aside class="tb-detail" id="tb-detail">${this.talentDetail()}</aside><footer class="tb-foot"><button class="tb-key" data-action="tbReset" data-id=""><i>${ICO.down}</i>Zurücksetzen</button><button class="tb-key" data-action="back" data-id=""><i>${ICO.back}</i>Zurück</button></footer></div></div></div></section>`;
   }
   talentDetail() {
     const A = b.find((o) => o.id === this.selectedTalent) || b[0],
@@ -14306,10 +14569,10 @@ class wC {
     A && (A.style.transform = `translate(${this.treeX}px,${this.treeY}px) scale(${this.treeZoom})`);
   }
   risk() {
-    return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">EINE ENTSCHEIDUNG IM DUNKELN</div><h2>Wie viel Nacht verträgst du?</h2><p class="sub">Deine Wahl gilt für die nächste Welle. Keine Eile.</p><div class="cards two"><button class="card" data-action="risk" data-id="yes"><span class="card-icon" style="color:#f0bd87">ϟ</span><h3>Das knirscht so schön.</h3><p class="small muted">35 % mehr Gegner erscheinen.<br>Überleben bringt ${(40 * this.g.rules.economy).toLocaleString("de-DE")} zusätzlichen Schrott.</p><div class="delta gold" style="margin-top:20px">Risiko → ▱ ${(40 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">HERAUSFORDERUNG ANNEHMEN ↗</span></button><button class="card" data-action="risk" data-id="no"><span class="card-icon">♥</span><h3>Erst mal durchatmen.</h3><p class="small muted">${(50 * this.g.rules.healing).toLocaleString("de-DE")} % des maximalen Lebens heilen.<br>${(10 * this.g.rules.economy).toLocaleString("de-DE")} Schrott sofort mitnehmen.</p><div class="delta" style="margin-top:20px">Sicher → Heilung + ▱ ${(10 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">SICHEREN VORTEIL WÄHLEN ↗</span></button></div></div></div>`;
+    return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">EINE ENTSCHEIDUNG IM DUNKELN</div><h2>Wie viel Nacht verträgst du?</h2><p class="sub">Deine Wahl gilt für die nächste Welle. Keine Eile.</p><div class="cards two"><button class="card" data-action="risk" data-id="yes"><span class="card-icon" style="color:#f0bd87">${ICO.bolt}</span><h3>Das knirscht so schön.</h3><p class="small muted">35 % mehr Gegner erscheinen.<br>Überleben bringt ${(40 * this.g.rules.economy).toLocaleString("de-DE")} zusätzlichen Schrott.</p><div class="delta gold" style="margin-top:20px">Risiko: ${ICO.scrap} ${(40 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">HERAUSFORDERUNG ANNEHMEN ${ICO.go}</span></button><button class="card" data-action="risk" data-id="no"><span class="card-icon">${ICO.heart}</span><h3>Erst mal durchatmen.</h3><p class="small muted">${(50 * this.g.rules.healing).toLocaleString("de-DE")} % des maximalen Lebens heilen.<br>${(10 * this.g.rules.economy).toLocaleString("de-DE")} Schrott sofort mitnehmen.</p><div class="delta" style="margin-top:20px">Sicher: Heilung + ${ICO.scrap} ${(10 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">SICHEREN VORTEIL WÄHLEN ${ICO.go}</span></button></div></div></div>`;
   }
   mutation() {
-    return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">WAFFENMUTATION / QUALITÄT III+</div><h2>Altmetall. Neue Natur.</h2><p class="sub">Deine Waffe verändert ihren Spielstil. Wähle ohne Zeitdruck.</p><div class="cards two">${this.g.mutationOptions.map((A) => `<button class="card mutation-card" data-action="mutate" data-id="${A}">${x(this.g.mutationWeapon.id)}<span class="rarity-label">MUTATION / EINZIGARTIG</span><h3>${A}</h3><p class="small muted">${dg[this.g.mutationWeapon.id].find((g) => g.name === A).desc}</p><span class="choose">MUTATION ERWECKEN ↗</span></button>`).join("")}</div>${this.button("cancelMutation", "Noch nicht entscheiden", "textbtn")}</div></div>`;
+    return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">WAFFENMUTATION / QUALITÄT III+</div><h2>Altmetall. Neue Natur.</h2><p class="sub">Deine Waffe verändert ihren Spielstil. Wähle ohne Zeitdruck.</p><div class="cards two">${this.g.mutationOptions.map((A) => `<button class="card mutation-card" data-action="mutate" data-id="${A}">${x(this.g.mutationWeapon.id)}<span class="rarity-label">MUTATION / EINZIGARTIG</span><h3>${A}</h3><p class="small muted">${dg[this.g.mutationWeapon.id].find((g) => g.name === A).desc}</p><span class="choose">MUTATION ERWECKEN ${ICO.go}</span></button>`).join("")}</div>${this.button("cancelMutation", "Noch nicht entscheiden", "textbtn")}</div></div>`;
   }
   back() {
     if (
@@ -14997,7 +15260,7 @@ const I18N_DE_EN = {
 "Standfestes Geschütz: 24 statt 18 Sek. Laufzeit. Nach dem Zerbrechen folgt ein neues.": "Sturdy turret: lasts 24 s instead of 18 s. A new one follows when it breaks.",
 "Belagerer": "Siege Gun",
 "Stationäre Kanone: +100 % Schaden, 550 Reichweite, langsamerer Feuertakt.": "Big cannon: +100 % damage, 550 range, shoots slower.",
-"+15 % Reichweite · alle Waffen, Würfe & Mottenorbit · Nahkampf-Hiebe 1,6-fach (bis 340)": "+15 % range · all weapons, throws & moths · close hits ×1.6 (up to 340)",
+"+15 % Reichweite · alle Waffen, Würfe & Mottenorbit · Nahkampf-Hiebe 1,6-fach (bis 340)": "+15 % range · all weapons, throws & moths · close hits1.6 (up to 340)",
 "+20 % Reichweite für alle Waffen, Wurfklingen und den Mottenorbit.": "+20 % range for all weapons, throws and moths.",
 "Alle Waffen · sichtbare Flug- und Angriffsreichweite": "All weapons · flight and attack range",
 "Beschädigter Spielstand: lokale Sicherung wiederhergestellt.": "Save was broken: backup restored.",
@@ -15097,7 +15360,7 @@ const I18N_DE_EN = {
 "Partikel": "Particles",
 "Motten": "Moths",
 "Qualität": "Quality",
-"← Zurück": "← Back",
+"← Zurück": "Back",
 "Freier Waffenplatz": "Free weapon slot",
 "SCHROTT": "SCRAP",
 "Bewegen": "Move",
@@ -15126,17 +15389,17 @@ const I18N_DE_EN = {
 "Arsenal voll": "Arsenal full",
 "Aufwertung": "Upgrade",
 "Anlauf": "Spin-up",
-"im Build ×": "in build ×",
+"im Build ×": "in build",
 "WAFFE": "WEAPON",
-"↑ Stufe": "↑ tier",
+"↑ Stufe": "tier",
 "SCHADEN": "DAMAGE",
 "Noch keine Gegenstände – kaufe welche oben an der Wand.": "No items yet – buy some on the wall above.",
 "Noch keine Gegenstände.": "No items yet.",
 "LOS · WELLE": "GO · WAVE",
 "⟳ NEU WÜRFELN": "⟳ REROLL",
 "GEGENSTÄNDE": "ITEMS",
-"ZU ×": "CLOSE ×",
-"ALLE ▸": "ALL ▸",
+"ZU ×": "CLOSE",
+"ALLE ▸": "ALL",
 "DEIN BUILD · ALLE WERTE": "YOUR BUILD · ALL STATS",
 "ANTIPPEN: EIN EXEMPLAR VERKAUFEN": "TAP: SELL ONE",
 "Doppelte Waffe = mindestens +1 Stufe, maximal IV.": "Two of the same weapon = at least +1 tier, up to IV.",
@@ -15161,7 +15424,7 @@ const I18N_DE_EN = {
 "Überleben bringt": "Surviving gives",
 "zusätzlichen Schrott.": "extra scrap.",
 "Schrott sofort mitnehmen.": "Take scrap now.",
-"SICHEREN VORTEIL WÄHLEN ↗": "TAKE THE SAFE BONUS ↗",
+"SICHEREN VORTEIL WÄHLEN ↗": "TAKE THE SAFE BONUS",
 "Noch nicht entscheiden": "Decide later",
 "WAFFENMUTATION / QUALITÄT III+": "WEAPON MUTATION / TIER III+",
 "Deine Waffe verändert ihren Spielstil. Wähle ohne Zeitdruck.": "Your weapon changes how it plays. Take your time.",
@@ -15196,7 +15459,7 @@ const I18N_DE_EN = {
 "Ernte": "Harvest",
 "Regeneration": "Healing",
 "Kritchance": "Crit chance",
-"Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.": "Same stats add up. Speed and damage multiply with the base. Armor: damage × 100 / (100 + 5 × armor). Crit: ×2. Life steal only on real direct damage: max 1 HP per hit, max 2 % of max HP per second for all weapons (at most 3 HP/s). Scratch: max 5 stacks, 3 s; bounces: max 5, lightning jumps: max 12, projectiles: max 12. Explosion chains: max 2 steps. Status effects do not cause life steal, crits or scratches.",
+"Gleiche Werte addieren sich. Tempo und Schaden skalieren multiplikativ mit der Basis. Rüstung: Schaden × 100 / (100 + 5 × Rüstung). Kritisch: ×2. Lebensklau nur auf tatsächlich verursachten direkten Schaden: max. 1 LP pro Treffer; gemeinsam für alle Waffen max. 2 % der maximalen LP pro Sekunde (höchstens 3 LP/Sek., Puffer 1 LP). Kratzer: max. 5 Stapel, 3 Sek.; Abpraller: max. 5, Blitzsprünge: max. 12, Projektile: max. 12. Explosionsketten: max. 2 Generationen, max. 90 ausgelöste Treffer pro Simulationsschritt. Statuseffekte lösen keinen Lebensklau, keine Krits und keine Kratzer aus. Spieltempo und Kameraimpulse sind unabhängig voneinander.": "Same stats add up. Speed and damage multiply with the base. Armor: damage 100 / (100 + 5 armor). Crit:2. Life steal only on real direct damage: max 1 HP per hit, max 2 % of max HP per second for all weapons (at most 3 HP/s). Scratch: max 5 stacks, 3 s; bounces: max 5, lightning jumps: max 12, projectiles: max 12. Explosion chains: max 2 steps. Status effects do not cause life steal, crits or scratches.",
 "+18 % Angriffstempo": "+18 % attack speed",
 "+9 % Bewegung": "+9 % speed",
 "+50 Sammelradius": "+50 pickup range",
@@ -15237,7 +15500,7 @@ const I18N_DE_EN = {
 "· ZUR HELLEN MARKIERUNG": "· GO TO THE BRIGHT MARK",
 "SCHROTTSTURM ZIEHT AB": "SCRAP STORM IS OVER",
 "NEU": "NEW",
-"VORRAT · ▱": "STOCK · ▱",
+"VORRAT · ▱": "STOCK ·",
 "PHASENSCHUTZ ·": "PHASE SHIELD ·",
 "ANGRIFF AUSWEICHEN": "DODGE THE ATTACK",
 "· AUSWEICHEN": "· DODGE",
@@ -15263,7 +15526,7 @@ const I18N_DE_EN = {
 "? REGELN": "? RULES",
 "WAFFEN": "WEAPONS",
 "WERTE": "STATS",
-"SCHLIESSEN ×": "CLOSE ×",
+"SCHLIESSEN ×": "CLOSE",
 "% Wellenheilung · Mutationen bleiben erhalten.": "% wave healing · mutations stay.",
 "WERKSTATT": "SHOP",
 "KEIN ZEITLIMIT · BAUE DEINEN WERKZEUGKASTEN": "NO TIME LIMIT · BUILD YOUR TOOLBOX",
@@ -15278,13 +15541,13 @@ const I18N_DE_EN = {
 "Voraussetzung:": "Needs:",
 "Startpunkt · keine Voraussetzung": "Start point · no needs",
 "Kosten:": "Cost:",
-"Risiko → ▱": "Risk → ▱",
-"HERAUSFORDERUNG ANNEHMEN ↗": "TAKE THE CHALLENGE ↗",
+"Risiko → ▱": "Risk →",
+"HERAUSFORDERUNG ANNEHMEN ↗": "TAKE THE CHALLENGE",
 "Erst mal durchatmen.": "Take a breath first.",
 "% des maximalen Lebens heilen.": "% of max health healed.",
-"Sicher → Heilung + ▱": "Safe → healing + ▱",
+"Sicher → Heilung + ▱": "Safe → healing +",
 "MUTATION / EINZIGARTIG": "MUTATION / UNIQUE",
-"MUTATION ERWECKEN ↗": "AWAKEN MUTATION ↗",
+"MUTATION ERWECKEN ↗": "AWAKEN MUTATION",
 "Altmetall. Neue Natur.": "Old metal. New nature.",
 "Sicherung exportiert.": "Backup exported.",
 "WAFFEN-CHANCEN": "WEAPON ODDS",
@@ -15295,7 +15558,18 @@ const I18N_DE_EN = {
 "Weitblick-Linse": "Far-Sight Lens",
 "sehr hoch": "very high",
 "stapelbar": "stacks",
-"NEUE MÖGLICHKEITEN": "NEW OPTIONS"
+"NEUE MÖGLICHKEITEN": "NEW OPTIONS",
+"HERAUSFORDERUNG ANNEHMEN": "TAKE THE CHALLENGE",
+"MUTATION ERWECKEN": "AWAKEN MUTATION",
+"SICHEREN VORTEIL WÄHLEN": "TAKE THE SAFE BONUS",
+"Risiko:": "Risk:",
+"Sicher: Heilung +": "Safe: healing +",
+"VORRAT ·": "STOCK ·",
+"ZU": "CLOSE",
+"ALLE": "ALL",
+"Für mehr Sicht: Handy quer halten": "Turn your phone sideways to see more",
+"Farbe kalt – warm": "Color cold – warm",
+"Farbstich kalt – warm": "Tint cold – warm"
 };
 // Sanftere deutsche Anzeigenamen (interne Namen bleiben gleich)
 const I18N_SOFT_DE = {"Blutmond": "Roter Mond", "Schlächter": "Raufbold"};
@@ -15553,11 +15827,11 @@ const KX = {
   lock: '<svg class="kx-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z" fill="currentColor"/></svg>',
   stars(n, max = 3) {
     let s = "";
-    for (let i = 0; i < max; i++) s += `<i class="${i < n ? "on" : ""}">★</i>`;
-    return `<span class="kx-stars" aria-label="${n} / ${max} ★">${s}</span>`;
+    for (let i = 0; i < max; i++) s += `<i class="${i < n ? "on" : ""}">${ICO.star}</i>`;
+    return `<span class="kx-stars" aria-label="${n} / ${max} ${L("stars", "Sterne")}">${s}</span>`;
   },
   need(n) {
-    return `<span class="kx-need">${KX.lock}<b>${n}</b><i>★</i></span>`;
+    return `<span class="kx-need">${KX.lock}<b>${n}</b><i>${ICO.star}</i></span>`;
   },
 };
 Object.assign(wC.prototype, {
@@ -15565,7 +15839,7 @@ Object.assign(wC.prototype, {
     return `<button class="kx-btn ${cls}" data-action="${action}" data-id="${id}" ${dis ? "disabled" : ""}>${icon}<span>${label}</span></button>`;
   },
   kxTop(title, backTo = "back", extra = "") {
-    return `<header class="kx-top">${this.kxBtn(backTo, L("Back", "Zurück"), "kx-back", "", !1, '<i class="kx-arrow">◀</i>')}<h2 class="kx-title">${title}</h2>${extra}</header>`;
+    return `<header class="kx-top">${this.kxBtn(backTo, L("Back", "Zurück"), "kx-back", "", !1, `<i class="kx-arrow">${ICO.left}</i>`)}<h2 class="kx-title">${title}</h2>${extra}</header>`;
   },
   // ---------- Hauptmenü ----------
   home() {
@@ -15579,7 +15853,7 @@ Object.assign(wC.prototype, {
         ["stats", L("Stats", "Statistik"), "stats", ""],
         ["settings", L("Settings", "Optionen"), "settings", ""],
       ];
-    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">SCRAP BUDDIES</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>★</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
+    return `<section class="kx kx-home" id="nm-screen"><div class="kx-home-l"><h1 class="kx-logo">SCRAP BUDDIES</h1><p class="kx-tag">${L("Collect scrap. Survive the night!", "Schrott sammeln. Nacht überstehen!")}</p><div class="kx-play">${cp ? `<button class="kx-btn kx-primary kx-big continue-run" data-action="continueRun" data-id="">${x("play")}<span>${L("Continue", "Weiter")} · ${L("Wave", "Welle")} ${cp.wave}</span></button>` : ""}<button class="kx-btn ${cp ? "" : "kx-primary"} kx-big play" data-action="play" data-id="">${x("play")}<span>${cp ? L("New game", "Neues Spiel") : L("Play", "Spielen")}</span></button></div><nav class="kx-nav">${nav.map(([a, n, ic, b]) => `<button class="kx-tile" data-action="${a}" data-id="">${x(ic)}<span>${n}</span>${b}</button>`).join("")}</nav></div><div class="kx-home-r"><button class="kx-btn kx-lang" data-action="lang" data-id="${LANG.cur === "en" ? "de" : "en"}" aria-label="${L("Sprache: Deutsch", "Language: English")}"><span>${LANG.cur === "en" ? "DE" : "EN"}</span></button><div class="kx-starbox" title="${L("Stars", "Sterne")}"><i>${ICO.star}</i><b>${UNL.total(s)}</b><small>/ ${UNL.max()}</small></div></div><button class="kx-credits" data-action="credits" data-id="">${L("Credits", "Credits")}</button></section>`;
   },
   // ---------- Auswahl in Schritten: Held → Arena → Waffe → Schwierigkeit ----------
   flowSteps: ["hero", "arena", "weapon", "difficulty"],
@@ -15610,9 +15884,9 @@ Object.assign(wC.prototype, {
       last = st === "difficulty",
       next = last
         ? `<button class="kx-btn kx-primary kx-next" data-action="start" data-id="" ${ok ? "" : "disabled"}>${x("play")}<span>${L("Start!", "Los geht's!")}</span></button>`
-        : `<button class="kx-btn kx-primary kx-next" data-action="flowNext" data-id="" ${ok ? "" : "disabled"}><span>${L("Next", "Weiter")}</span><i class="kx-arrow">▶</i></button>`,
+        : `<button class="kx-btn kx-primary kx-next" data-action="flowNext" data-id="" ${ok ? "" : "disabled"}><span>${L("Next", "Weiter")}</span><i class="kx-arrow">${ICO.right}</i></button>`,
       pick = `<div class="kx-pick"><img src="${d.thumb("hero" + A.character)}" alt=""><span>${si >= 1 ? (A.climb ? KN.climb(A.climb) : KN.arena(A.map)) : J[A.character].name}</span>${si >= 2 ? x(A.startWeapon) : ""}</div>`;
-    return `<section class="kx kx-flow kx-flow-${st}"><header class="kx-top">${this.kxBtn("flowBack", L("Back", "Zurück"), "kx-back", "", !1, '<i class="kx-arrow">◀</i>')}${steps}<span class="kx-starbox kx-mini"><i>★</i><b>${UNL.total(s)}</b></span></header><div class="kx-main">${body}</div><footer class="kx-bot">${pick}${st === "hero" ? `<button class="kx-btn kx-talent" data-action="talents" data-id="">${x("talents")}<span>${L("Talents", "Talente")}</span>${s.points ? `<em class="kx-badge">${s.points}</em>` : ""}</button>` : ""}${next}</footer></section>`;
+    return `<section class="kx kx-flow kx-flow-${st}"><header class="kx-top">${this.kxBtn("flowBack", L("Back", "Zurück"), "kx-back", "", !1, `<i class="kx-arrow">${ICO.left}</i>`)}${steps}<span class="kx-starbox kx-mini"><i>${ICO.star}</i><b>${UNL.total(s)}</b></span></header><div class="kx-main">${body}</div><footer class="kx-bot">${pick}${st === "hero" ? `<button class="kx-btn kx-talent" data-action="talents" data-id="">${x("talents")}<span>${L("Talents", "Talente")}</span>${s.points ? `<em class="kx-badge">${s.points}</em>` : ""}</button>` : ""}${next}</footer></section>`;
   },
   kxDetail(img, name, sub, desc, lockTxt = "", extra = "") {
     return `<aside class="kx-detail ${lockTxt ? "locked" : ""}"><div class="kx-dimg">${img}</div><div class="kx-dtxt"><small>${sub}</small><h3>${name}</h3><p>${desc}</p>${extra}${lockTxt ? `<p class="kx-locktxt">${KX.lock}<span>${lockTxt}</span></p>` : ""}</div></aside>`;
@@ -15632,7 +15906,7 @@ Object.assign(wC.prototype, {
         h.name,
         L("Hero", "Held"),
         KN.heroDesc(i),
-        open ? "" : L(`Collect ${UNL.heroNeed(i)} ★ to unlock.`, `Sammle ${UNL.heroNeed(i)} ★ zum Freischalten.`),
+        open ? "" : L(`Collect ${UNL.heroNeed(i)} stars to unlock.`, `Sammle ${UNL.heroNeed(i)} Sterne zum Freischalten.`),
         `<p class="kx-chip">${Fg(i)}<span>${L("Power", "Kraft")}: ${CA[i].name}</span></p><p class="kx-chip">${x(h.weapon)}<span>${KN.weapon(h.weapon)}</span></p>`,
       )
     );
@@ -15646,7 +15920,7 @@ Object.assign(wC.prototype, {
       co = UNL.climbOpen(s);
     GA.forEach((c, k) => {
       const sel = A.climb === k + 1;
-      cards.push(`<button class="kx-card kx-arena kx-climb ${sel ? "sel" : ""} ${co ? "" : "lk"}" data-action="fArena" data-id="c${k + 1}" aria-pressed="${sel}" style="--bg:url('${Bg[c.floor]}')"><b>${c.dir < 0 ? "▲" : "▼"} ${KN.climb(k + 1)}</b>${co ? '<span class="kx-inf">∞</span>' : `<span class="kx-need">${KX.lock}</span>`}</button>`);
+      cards.push(`<button class="kx-card kx-arena kx-climb ${sel ? "sel" : ""} ${co ? "" : "lk"}" data-action="fArena" data-id="c${k + 1}" aria-pressed="${sel}" style="--bg:url('${Bg[c.floor]}')"><b>${c.dir < 0 ? ICO.up : ICO.down} ${KN.climb(k + 1)}</b>${co ? '<span class="kx-inf">∞</span>' : `<span class="kx-need">${KX.lock}</span>`}</button>`);
     });
     let det;
     if (A.climb) {
@@ -15655,7 +15929,7 @@ Object.assign(wC.prototype, {
         KN.climb(A.climb),
         L("Endless", "Endlos"),
         KN.climbDesc(A.climb),
-        co ? "" : L(`Get ★★★ in ${UNL.climbArenas} arenas.`, `Hol ★★★ in ${UNL.climbArenas} Arenen.`),
+        co ? "" : L(`Get 3 stars in ${UNL.climbArenas} arenas.`, `Hol 3 Sterne in ${UNL.climbArenas} Arenen.`),
       );
     } else {
       const k = A.map,
@@ -15665,7 +15939,7 @@ Object.assign(wC.prototype, {
         KN.arena(k),
         `${L("Arena", "Arena")} ${k + 1}`,
         KN.arenaDesc(k),
-        op ? "" : L(`Get ★★ in ${KN.arena(k - 1)}.`, `Hol ★★ in ${KN.arena(k - 1)}.`),
+        op ? "" : L(`Get 2 stars in ${KN.arena(k - 1)}.`, `Hol 2 Sterne in ${KN.arena(k - 1)}.`),
         `<div class="kx-goals"><span>${KX.stars(1, 1)} ${L("Wave", "Welle")} 5</span><span>${KX.stars(2, 2)} ${L("Wave", "Welle")} 10</span><span>${KX.stars(3, 3)} ${L("Boss", "Boss")}</span></div>`,
       );
     }
@@ -15683,7 +15957,7 @@ Object.assign(wC.prototype, {
           return `<button class="kx-card kx-wpn ${o.id === w ? "sel" : ""} ${ok ? "" : "lk"}" data-action="fWeapon" data-id="${o.id}" aria-pressed="${o.id === w}">${x(o.id)}<b>${KN.weapon(o.id)}</b>${ok ? "" : KX.need(UNL.weaponNeed(o.id))}</button>`;
         })
         .join("")}</div>` +
-      this.kxDetail(x(w), KN.weapon(w), L("Weapon", "Waffe"), KN.weaponDesc(w), op ? "" : L(`Collect ${UNL.weaponNeed(w)} ★ to unlock.`, `Sammle ${UNL.weaponNeed(w)} ★ zum Freischalten.`))
+      this.kxDetail(x(w), KN.weapon(w), L("Weapon", "Waffe"), KN.weaponDesc(w), op ? "" : L(`Collect ${UNL.weaponNeed(w)} stars to unlock.`, `Sammle ${UNL.weaponNeed(w)} Sterne zum Freischalten.`))
     );
   },
   flowDiff(A, s) {
@@ -15766,7 +16040,7 @@ Object.assign(wC.prototype, {
   // ---------- Galerie mit Seiten (Sammlung) ----------
   kxPager(page, pages) {
     return pages > 1
-      ? `<div class="kx-pager">${this.kxBtn("kxPage", "", "kx-s kx-pg", "-1", page <= 0, '<i class="kx-arrow">◀</i>')}<span>${page + 1} / ${pages}</span>${this.kxBtn("kxPage", "", "kx-s kx-pg", "1", page >= pages - 1, '<i class="kx-arrow">▶</i>')}</div>`
+      ? `<div class="kx-pager">${this.kxBtn("kxPage", "", "kx-s kx-pg", "-1", page <= 0, `<i class="kx-arrow">${ICO.left}</i>`)}<span>${page + 1} / ${pages}</span>${this.kxBtn("kxPage", "", "kx-s kx-pg", "1", page >= pages - 1, `<i class="kx-arrow">${ICO.right}</i>`)}</div>`
       : "";
   },
   collection() {
@@ -15795,7 +16069,7 @@ Object.assign(wC.prototype, {
     return `<section class="kx kx-col">${this.kxTop(L("Collection", "Sammlung"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="tab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-gal"><div class="kx-grid kx-g4 kx-small">${list
       .slice(page * per, page * per + per)
       .map((o) => `<button class="kx-card ${o === cur ? "sel" : ""} ${o.lock ? "lk" : ""}" data-action="colSel" data-id="${o.id}">${o.img}<b>${o.name}</b>${o.lock ? KX.need(o.lock) : ""}</button>`)
-      .join("")}</div>${this.kxPager(page, pages)}</div>${cur ? this.kxDetail(cur.img, cur.name, tabs.find((t) => t[0] === tab)[1], cur.desc, cur.lock ? L(`Collect ${cur.lock} ★ to unlock.`, `Sammle ${cur.lock} ★ zum Freischalten.`) : "") : ""}</div></section>`;
+      .join("")}</div>${this.kxPager(page, pages)}</div>${cur ? this.kxDetail(cur.img, cur.name, tabs.find((t) => t[0] === tab)[1], cur.desc, cur.lock ? L(`Collect ${cur.lock} stars to unlock.`, `Sammle ${cur.lock} Sterne zum Freischalten.`) : "") : ""}</div></section>`;
   },
   challenges() {
     const s = this.g.save.data,
@@ -15816,7 +16090,7 @@ Object.assign(wC.prototype, {
       pages = Math.max(1, Math.ceil(s.history.length / per)),
       page = Math.min(pages - 1, Math.max(0, this.kxPg | 0)),
       rows = s.history.slice(page * per, page * per + per);
-    return `<section class="kx kx-stats">${this.kxTop(L("Stats", "Statistik"))}<div class="kx-main kx-col2"><div class="kx-nums"><div>${x("challenges")}<b>${UNL.total(s)}</b><span>★</span></div><div>${x("wave")}<b>${s.bestWave}</b><span>${L("Best wave", "Beste Welle")}</span></div><div>${x("boss")}<b>${s.kills}</b><span>${L("Foes beaten", "Gegner besiegt")}</span></div><div>${x("play")}<b>${s.history.length}</b><span>${L("Games", "Spiele")}</span></div></div><div class="kx-panel kx-hist">${rows.length ? rows.map((h) => `<div class="kx-hrow"><span>${h.character}</span><span>${h.won ? "★★★ " + L("Won!", "Gewonnen!") : L("Wave", "Welle") + " " + h.wave}</span><span>${h.kills} ${x("boss")}</span></div>`).join("") : `<p class="kx-note">${L("Play your first night!", "Spiel deine erste Nacht!")}</p>`}${this.kxPager(page, pages)}</div></div></section>`;
+    return `<section class="kx kx-stats">${this.kxTop(L("Stats", "Statistik"))}<div class="kx-main kx-col2"><div class="kx-nums"><div>${x("challenges")}<b>${UNL.total(s)}</b><span>${ICO.star}</span></div><div>${x("wave")}<b>${s.bestWave}</b><span>${L("Best wave", "Beste Welle")}</span></div><div>${x("boss")}<b>${s.kills}</b><span>${L("Foes beaten", "Gegner besiegt")}</span></div><div>${x("play")}<b>${s.history.length}</b><span>${L("Games", "Spiele")}</span></div></div><div class="kx-panel kx-hist">${rows.length ? rows.map((h) => `<div class="kx-hrow"><span>${h.character}</span><span>${h.won ? ICO.star.repeat(3) + " " + L("Won!", "Gewonnen!") : L("Wave", "Welle") + " " + h.wave}</span><span>${h.kills} ${x("boss")}</span></div>`).join("") : `<p class="kx-note">${L("Play your first night!", "Spiel deine erste Nacht!")}</p>`}${this.kxPager(page, pages)}</div></div></section>`;
   },
   credits() {
     const lic = JSON.parse(document.getElementById("font-licenses")?.textContent || "{}"),
@@ -15853,7 +16127,7 @@ Object.assign(wC.prototype, {
       st = A.climb ? 0 : UNL.st(s, A.map),
       got = A.runStars | 0,
       fresh = (A.newUnlocks || []).map((k) => UNL.label(k));
-    return `<div class="modal-wrap end-wrap kx-modal"><div class="modal kx-box end-modal ${won ? "end-won" : "end-lost"}"><h2>${won ? L("You won!", "Gewonnen!") : L("Good try!", "Gut gekämpft!")}</h2>${A.climb ? `<p class="kx-sub">${KN.climb(A.climb)}</p>` : `<p class="kx-sub">${KN.arena(A.map)} ${KX.stars(st)}</p>`}${got ? `<p class="kx-new">★ ${L("New star!", "Neuer Stern!")}</p>` : ""}${fresh.length ? `<p class="kx-new">${KX.lock}<span>${L("Unlocked", "Freigeschaltet")}: ${fresh.join(", ")}</span></p>` : ""}<div class="kx-nums kx-n4"><div>${x("wave")}<b>${A.wave}</b><span>${L("Wave", "Welle")}</span></div><div>${x("boss")}<b>${A.kills}</b><span>${L("Foes", "Gegner")}</span></div><div>${x("time")}<b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>${L("Time", "Zeit")}</span></div><div>${x("talents")}<b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (won ? 5 : 0)}</b><span>${L("Points", "Punkte")}</span></div></div><div class="kx-row2">${this.kxBtn("restart", L("Play again", "Nochmal"), "kx-primary", "", !1, x("play"))}${won ? this.kxBtn("endless", L("Keep going", "Weiter endlos"), "", "", !1, x("endless")) : ""}${this.kxBtn("talents", L("Talents", "Talente"), "", "", !1, x("talents"))}${this.kxBtn("home", L("Menu", "Menü"), "", "", !1, x("back"))}</div></div></div>`;
+    return `<div class="modal-wrap end-wrap kx-modal"><div class="modal kx-box end-modal ${won ? "end-won" : "end-lost"}"><h2>${won ? L("You won!", "Gewonnen!") : L("Good try!", "Gut gekämpft!")}</h2>${A.climb ? `<p class="kx-sub">${KN.climb(A.climb)}</p>` : `<p class="kx-sub">${KN.arena(A.map)} ${KX.stars(st)}</p>`}${got ? `<p class="kx-new">${ICO.star} ${L("New star!", "Neuer Stern!")}</p>` : ""}${fresh.length ? `<p class="kx-new">${KX.lock}<span>${L("Unlocked", "Freigeschaltet")}: ${fresh.join(", ")}</span></p>` : ""}<div class="kx-nums kx-n4"><div>${x("wave")}<b>${A.wave}</b><span>${L("Wave", "Welle")}</span></div><div>${x("boss")}<b>${A.kills}</b><span>${L("Foes", "Gegner")}</span></div><div>${x("time")}<b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>${L("Time", "Zeit")}</span></div><div>${x("talents")}<b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (won ? 5 : 0)}</b><span>${L("Points", "Punkte")}</span></div></div><div class="kx-row2">${this.kxBtn("restart", L("Play again", "Nochmal"), "kx-primary", "", !1, x("play"))}${won ? this.kxBtn("endless", L("Keep going", "Weiter endlos"), "", "", !1, x("endless")) : ""}${this.kxBtn("talents", L("Talents", "Talente"), "", "", !1, x("talents"))}${this.kxBtn("home", L("Menu", "Menü"), "", "", !1, x("back"))}</div></div></div>`;
   },
   // ---------- Bild-Anleitung (Tutorial) ----------
   tutorial() {
@@ -16006,7 +16280,7 @@ const ORIENT = {
     e.setAttribute("role", "alert");
     e.hidden = !0;
     e.innerHTML =
-      '<div class="rot-card"><svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="4" width="26" height="56" rx="6" fill="#2b2118" stroke="#ffcc45" stroke-width="3"/><rect x="24" y="10" width="16" height="38" rx="2" fill="#ff9a3c"/><circle cx="32" cy="54" r="2.5" fill="#ffcc45"/></svg><svg class="rot-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 36a22 22 0 0 0 40 8" fill="none" stroke="#ffcc45" stroke-width="5" stroke-linecap="round"/><path d="M54 30l-2 16-14-8z" fill="#ffcc45"/></svg><b></b><span></span></div>';
+      '<div class="rot-card"><div class="rot-dev" aria-hidden="true"><i class="rot-scr"></i></div><svg class="rot-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 38c4 12 18 19 31 15 6-2 10-6 13-11" fill="none" stroke="#1a1208" stroke-width="9" stroke-linecap="round"/><path d="M10 38c4 12 18 19 31 15 6-2 10-6 13-11" fill="none" stroke="#efe6d2" stroke-width="5" stroke-linecap="round"/><path d="M57 31l-1 15-13-6z" fill="#e8852a" stroke="#1a1208" stroke-width="2.5" stroke-linejoin="round"/></svg><b></b><span></span></div>';
     document.body.append(e);
     this.el = e;
     this.text();
@@ -16061,6 +16335,56 @@ for (let type = 0; type < 12; type++) {
   await new Promise(requestAnimationFrame);
 }
 tE();
+// ===== Vorladen im Menü (Leistung): Level-/Werkstatt-Bilder dekodieren, Kampf-Sounds in den Browser-Cache =====
+// Startet erst, wenn das Menü steht (nach dem Ladebildschirm + 1,5 s), mit wenig Parallelität und niedriger Priorität,
+// damit es den Spielstart nicht verzögert. Die Bilder bleiben referenziert (dekodiert), damit Karten sofort Bilder haben.
+const PRE = {
+  imgs: [],
+  done: { img: 0, snd: 0, sndTotal: 0 },
+  started: !1,
+  images() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const v of ["--ns-karte", "--tb-siegel", "--ns-siegel2", "--ns-stamp", "--ns-ink", "--ns-hudicons", "--tb-kreide", "--tb-bg"]) {
+      const m = cs.getPropertyValue(v).match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+      if (!m) continue;
+      const im = new Image();
+      (im.decoding = "async"), (im.src = m[1]), this.imgs.push(im);
+      (im.decode ? im.decode() : Promise.resolve()).then(() => this.done.img++, () => {});
+    }
+  },
+  async sounds() {
+    if (location.protocol === "file:" || typeof fetch != "function") return;
+    let ext = "ogg";
+    try {
+      ext = document.createElement("audio").canPlayType('audio/ogg; codecs="opus"') ? "ogg" : "m4a";
+    } catch {}
+    const files = [...new Set(Object.values(bo.sounds).filter((x) => x.bank === "core" || x.bank === "combat").flatMap((x) => x.files)), "music_combat"],
+      base = T.baseUrl;
+    this.done.sndTotal = files.length;
+    let i = 0;
+    const worker = async () => {
+      while (i < files.length) {
+        const f = files[i++];
+        // schon im Spiel geladen (AudioContext läuft)? dann nichts doppelt holen
+        if (T.ctx && (T.banks.combat === "ready" || T.banks.combat === "loading")) return;
+        try {
+          const r = await fetch(base + f + "." + ext, { priority: "low" });
+          await r.arrayBuffer(), this.done.snd++;
+        } catch {}
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  },
+  run() {
+    if (this.started) return;
+    this.started = !0;
+    try {
+      this.images();
+    } catch {}
+    const go = () => this.sounds().catch(() => {});
+    typeof requestIdleCallback == "function" ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 300);
+  },
+};
 await PLAT_READY;
 const eA = new JA();
 setLang(eA.data.settings.lang), I18N.watch();
@@ -16205,7 +16529,7 @@ const mg = { active: !1, id: -1, ox: 0, oy: 0, x: 0, y: 0 },
   sg = document.createElement("div");
 sg.className = "touch-controls";
 sg.innerHTML =
-  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten ↻</div>';
+  '<div class="virtual-joystick" id="virtual-joystick"><i></i></div><div class="orientation-hint">Für mehr Sicht: Handy quer halten</div>';
 document.body.append(sg);
 const eg = Array.from(sg.querySelectorAll(".virtual-joystick")),
   OB = eg.map((e) => e.querySelector("i"));
@@ -16290,15 +16614,55 @@ const nA = {
     (this.frames = []), (this.updates = []), (this.renders = []);
   },
 };
-// Festes Update-Intervall: Spiellogik immer in 1/60-s-Schritten (gleiches Tempo bei 60, 144 oder 240 Hz).
-// Gezeichnet wird nur, wenn sich etwas bewegt hat – auf 144-Hz-Bildschirmen spart das über die Hälfte der Zeichenarbeit.
+// Spiellogik in festen 1/60-s-Schritten (gleiches Tempo bei 60, 75, 120 oder 144 Hz).
+// Gezeichnet wird JEDES Bildschirmbild; Positionen werden zwischen den letzten beiden Logik-Schritten
+// interpoliert (lerpBegin/lerpEnd), damit 120/144-Hz-Bildschirme flüssig laufen statt auf 60 fps zu ruckeln.
 const STEP = 1 / 60;
-let stepAcc = 0;
+let stepAcc = 0,
+  stepId = 0;
+const LERP = {
+  on: !0,
+  pools() {
+    const g = K;
+    return [g.enemies.objects, g.projectiles.objects, g.particles.objects, g.numbers.objects, g.blades.objects, g.loot.objects, g.fx.items, g.companions || [], g.turrets || []];
+  },
+  // vor jedem Logik-Schritt: alte Positionen merken
+  snap() {
+    stepId++;
+    const P = K.player;
+    P && ((P._px = P.x), (P._py = P.y), (P._ps = stepId));
+    this.t0 = K.time;
+    for (const arr of this.pools()) for (let i = 0; i < arr.length; i++) { const o = arr[i]; o.active !== !1 && ((o._px = o.x), (o._py = o.y), (o._ps = stepId)); }
+  },
+  saved: [],
+  // vor dem Zeichnen: Positionen auf prev + (cur - prev) * a setzen, danach zurück
+  begin(a) {
+    const S = this.saved;
+    S.length = 0;
+    if (!this.on || a >= 0.999 || K.phase === "menu") return;
+    const one = (o) => {
+      if (o._ps !== stepId || o.active === !1) return;
+      const dx = o.x - o._px, dy = o.y - o._py;
+      if (dx * dx + dy * dy > 4e4) return; // Teleport/Neuplatzierung nicht verschmieren
+      S.push(o, o.x, o.y), (o.x = o._px + dx * a), (o.y = o._py + dy * a);
+    };
+    K.player && one(K.player);
+    for (const arr of this.pools()) for (let i = 0; i < arr.length; i++) one(arr[i]);
+    this.time = K.time;
+    this.t0 != null && K.time - this.t0 < 0.05 && (K.time = this.t0 + (K.time - this.t0) * a);
+  },
+  end() {
+    const S = this.saved;
+    for (let i = 0; i < S.length; i += 3) (S[i].x = S[i + 1]), (S[i].y = S[i + 2]);
+    S.length = 0, this.time != null && ((K.time = this.time), (this.time = null));
+  },
+};
 function HB(e) {
   const A = (e - rB) / 1e3;
   rB = e;
-  stepAcc += V(A, 0, 0.1);
-  let steps = 0;
+  // 60-Hz-Bildschirm (59,9/60,1 Hz): genau ein Schritt pro Bild, kein 0/2-Wechsel – und ohne Interpolation (keine Verzögerung)
+  const snap60 = Math.abs(A - STEP) < 0.0015;
+  stepAcc += snap60 ? STEP : V(A, 0, 0.1);
   {
     const a = ["KeyD", "ArrowRight"],
       t = ["KeyA", "ArrowLeft"],
@@ -16322,25 +16686,30 @@ function HB(e) {
         (K.input.aimActive = !0);
     });
   }
-  jg?.tick(), (T.combat = v()), T.update();
+  jg?.tick(), (T.combat = v()), (T.muffle = K.phase === "shop" || K.phase === "risk" || (K.phase === "combat" && K.clearHold > 0)), T.update();
   const o = K.phase !== "menu" && K.phase !== "defeat" && K.phase !== "victory";
   T.setAmbience(o ? K.map : -1, K.phase === "combat" ? 1 : 0.45),
     T.setMusic(o ? "combat" : "hub"),
     o && (K.wave >= 16 || K.bossSpawned) && T.loadBank("boss");
   const i = performance.now();
-  // 2 ms Toleranz: bei 59,9/60,1 Hz trotzdem genau ein Schritt pro Bild (kein Ruckeln durch 0/2-Wechsel)
-  for (; stepAcc >= STEP - 0.002 && steps < 3; steps++) K.update(STEP), (stepAcc -= STEP);
-  // nach langen Aussetzern nicht „nachholen“ (keine Todesspirale)
-  steps === 3 && (stepAcc = Math.min(stepAcc, STEP));
-  const I = performance.now();
-  if (steps > 0) {
-    const dt = steps * STEP;
-    OA.render(dt), O.updateHUD();
-    const C = performance.now();
-    nA.frames.push((e - (nA.lastDraw ?? e - dt * 1e3)) || dt * 1e3), (nA.lastDraw = e), nA.updates.push(I - i), nA.renders.push(C - I);
-    // Messwerte ohne teures shift() pro Bild kürzen
-    nA.frames.length > 2400 && (nA.frames.splice(0, 1200), nA.updates.splice(0, 1200), nA.renders.splice(0, 1200));
+  let steps = 0;
+  for (; stepAcc >= STEP - 1e-6 && steps < 3; steps++) LERP.snap(), K.update(STEP), (stepAcc -= STEP);
+  // nach langen Aussetzern nicht „nachholen" (keine Todesspirale)
+  steps === 3 && (stepAcc = Math.min(stepAcc, STEP * 0.999));
+  const I = performance.now(),
+    fdt = V(A, 0.001, 0.1);
+  LERP.begin(snap60 && steps > 0 ? 1 : stepAcc / STEP);
+  try {
+    OA.render(fdt);
+  } finally {
+    LERP.end();
   }
+  O.updateHUD();
+  const C = performance.now();
+  OA.noteRenderCost(C - I, fdt, I - i);
+  nA.frames.push(fdt * 1e3), nA.updates.push(I - i), nA.renders.push(C - I);
+  // Messwerte ohne teures shift() pro Bild kürzen
+  nA.frames.length > 2400 && (nA.frames.splice(0, 1200), nA.updates.splice(0, 1200), nA.renders.splice(0, 1200));
   // CrazyGames: Spielphase melden (nur echtes Spielen, nicht Menüs/Pause/Werkstatt)
   PLAT.setPlaying(K.phase === "combat" && O.screen === "combat" && document.visibilityState === "visible");
   requestAnimationFrame(HB);
@@ -16362,6 +16731,9 @@ Object.assign(window, {
     world: { covers: FA, resolveCover: HA, sweptCover: PA },
     ark: { ARK, ARKDEF, NATDEF, natFloor, load: arkLoad, activate: arkActivate, clamp: arkClamp, inside: arkInside, get inner() { return [ARX, ARY]; } },
     cut: Kg,
+    natTile: NATTILE,
+    preload: PRE,
+    lerp: LERP,
     unl: UNL,
     i18n: I18N,
     setLang,
@@ -16374,7 +16746,7 @@ Object.assign(window, {
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const b = document.getElementById("boot");
-    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600)), PLAT.loadingStop();
+    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600)), PLAT.loadingStop(), setTimeout(() => PRE.run(), 1500);
   }),
 );
 // Game Feel: großer Moment als Einblendung über allem (überlebt UI-Neuaufbau)
@@ -27811,7 +28183,7 @@ body #ui:not(#_):not(#__) .nh [hidden]{ display: none !important; }
    ===================================================================== */
 body #ui:not(#_):not(#__) .nl { position: fixed !important; inset: 0 !important; padding: 0 !important; margin: 0 !important; max-width: none !important; display: block !important; background: none !important; overflow: hidden !important; color: #efe6d2 !important; font-family: Figtree, sans-serif !important; z-index: 40 !important; backdrop-filter: none !important; animation: none !important; }
 body #ui:not(#_):not(#__) .nl::before, body #ui:not(#_):not(#__) .nl::after { content: none !important; display: none !important; }
-body #ui:not(#_):not(#__) .nl .nl-shade { position: absolute !important; inset: 0 !important; box-sizing: border-box !important; background: radial-gradient(ellipse 70% 62% at 50% 52%, rgba(12, 10, 9, 0.62), rgba(6, 5, 5, 0.9) 78%) !important; border-style: solid !important; border-color: transparent !important; border-width: calc(101px * var(--nk, 1)) calc(115px * var(--nk, 1)) !important; border-image: var(--ns-ink) 126 144 fill / calc(101px * var(--nk, 1)) calc(115px * var(--nk, 1)) / 0 stretch !important; animation: nl-fade 0.35s ease-out backwards !important; }
+body #ui:not(#_):not(#__) .nl .nl-shade { position: absolute !important; inset: 0 !important; box-sizing: border-box !important; background: radial-gradient(ellipse 70% 62% at 50% 52%, rgba(12, 10, 9, 0.62), rgba(6, 5, 5, 0.9) 78%) !important; border-style: solid !important; border-color: transparent !important; border-width: calc(101px * var(--nk, 1)) calc(115px * var(--nk, 1)) !important; border-image: var(--ns-ink) 126 144 fill / calc(101px * var(--nk, 1)) calc(115px * var(--nk, 1)) / 0 stretch !important; animation: nl-fade 0.15s ease-out backwards !important; }
 body #ui:not(#_):not(#__) .nl .nl-stage { position: absolute !important; left: 0 !important; top: 0 !important; width: calc(var(--nsw, 1280) * 1px) !important; height: calc(var(--nsh, 720) * 1px) !important; transform: scale(var(--nk, 1)) !important; transform-origin: 0 0 !important; }
 body #ui:not(#_):not(#__) .nl .nl-box { position: absolute !important; left: calc(var(--nox, 0) * 1px) !important; top: calc(var(--noy, 0) * 1px) !important; width: 1280px !important; height: 720px !important; }
 body #ui:not(#_):not(#__) .nl .nl-glow { position: absolute !important; left: 637px !important; top: -40px !important; width: 520px !important; height: 300px !important; translate: -50% 0 !important; background: radial-gradient(ellipse 50% 50% at 50% 18%, rgba(255, 186, 104, 0.32), rgba(255, 150, 60, 0.08) 55%, transparent 75%) !important; pointer-events: none !important; }
@@ -27822,7 +28194,7 @@ body #ui:not(#_):not(#__) .nl .nl-title { position: absolute !important; left: 0
 body #ui:not(#_):not(#__) .nl .nl-hazard { position: absolute !important; left: 550px !important; top: 184px !important; width: 172px !important; height: 7px !important; background: repeating-linear-gradient(-60deg, #e8852a 0 9px, transparent 9px 15px) !important; }
 body #ui:not(#_):not(#__) .nl .nl-sub { position: absolute !important; left: 0 !important; top: 210px !important; width: 1280px !important; margin: 0 !important; text-align: center !important; font: 500 19px/1.2 Figtree, sans-serif !important; color: #e2dacb !important; }
 body #ui:not(#_):not(#__) .nl .nl-cards { position: absolute !important; inset: 0 !important; display: block !important; padding: 0 !important; margin: 0 !important; gap: 0 !important; grid-template-columns: none !important; }
-body #ui:not(#_):not(#__) .nl .nl-card { all: unset !important; position: absolute !important; left: var(--x) !important; top: 478px !important; width: 252px !important; height: 330px !important; box-sizing: border-box !important; transform: translate(-50%, -50%) rotate(var(--r)) !important; background: var(--ns-karte) center / 100% 100% no-repeat !important; border-radius: 9px !important; box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65) !important; cursor: pointer !important; color: #efe6d2 !important; text-align: center !important; transition: translate 0.18s ease-out, scale 0.18s ease-out, filter 0.18s, opacity 0.2s !important; animation: nl-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.12) backwards !important; animation-delay: calc(var(--i) * 95ms + 90ms) !important; touch-action: manipulation !important; }
+body #ui:not(#_):not(#__) .nl .nl-card { all: unset !important; position: absolute !important; left: var(--x) !important; top: 478px !important; width: 252px !important; height: 330px !important; box-sizing: border-box !important; transform: translate(-50%, -50%) rotate(var(--r)) !important; background: var(--ns-karte) center / 100% 100% no-repeat !important; border-radius: 9px !important; box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65) !important; cursor: pointer !important; color: #efe6d2 !important; text-align: center !important; transition: translate 0.18s ease-out, scale 0.18s ease-out, filter 0.18s, opacity 0.2s !important; animation: nl-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1.05) backwards !important; animation-delay: calc(var(--i) * 30ms) !important; touch-action: manipulation !important; }
 body #ui:not(#_):not(#__) .nl .nl-card.nl-hot { top: 475px !important; width: 259px !important; height: 332px !important; box-shadow: 0 0 0 2px #c4642a, 0 0 22px rgba(232, 120, 40, 0.35), 0 16px 34px rgba(0, 0, 0, 0.65) !important; }
 body #ui:not(#_):not(#__) .nl .nl-card::before, body #ui:not(#_):not(#__) .nl .nl-card::after { content: none !important; display: none !important; }
 body #ui:not(#_):not(#__) .nl .nl-card:hover, body #ui:not(#_):not(#__) .nl .nl-card:focus-visible { translate: 0 -14px !important; scale: 1.03 !important; filter: brightness(1.08) !important; z-index: 3 !important; outline: none !important; }
@@ -29703,10 +30075,23 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
   gap: 14px;
   max-width: 92vw;
 }
-#rotate-hint .rot-phone {
-  width: min(34vw, 150px);
-  height: auto;
+#rotate-hint .rot-dev {
+  box-sizing: border-box;
+  width: min(24vw, 96px);
+  aspect-ratio: 9 / 16;
+  padding: 6px;
+  border: 4px solid #b65a26;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 38%, #2b2521, #151312 68%);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.75), inset 0 0 0 3px rgba(0, 0, 0, 0.5), 0 10px 24px rgba(0, 0, 0, 0.5);
   animation: rot-turn 2.4s ease-in-out infinite;
+}
+#rotate-hint .rot-scr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--rot-bg) 50% 50% / cover no-repeat, #3a2a1a;
 }
 #rotate-hint .rot-arrow {
   position: absolute;
@@ -29728,8 +30113,16 @@ body[data-ns="flat"] #ui:not(#_):not(#__):not(#___) .nh .nh-night {
   0%, 15% { transform: rotate(0); }
   55%, 100% { transform: rotate(-90deg); }
 }
-body[data-motion="reduced"] #rotate-hint .rot-phone { animation: none; transform: rotate(-90deg); }
-@media (prefers-reduced-motion: reduce) { #rotate-hint .rot-phone { animation: none; transform: rotate(-90deg); } }
+body[data-motion="reduced"] #rotate-hint .rot-dev { animation: none; transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { #rotate-hint .rot-dev { animation: none; transform: rotate(-90deg); } }
+
+/* Gezeichnete Symbole statt Emoji-/Sonderzeichen */
+.ico { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow: visible; }
+#ui .ico-scrap { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.22em; background: var(--ns-hudicons) calc(1 * 100% / 3) 0 / 400% 100% no-repeat; }
+#ui .kx-arrow .ico { width: 0.9em; height: 0.9em; }
+/* Sprint-Schuh bleibt immer sichtbar – auch während der Abklingzeit (eigene Ebene über allem im Knopf) */
+body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab .nh-shoe { position: relative !important; z-index: 3 !important; opacity: 1 !important; visibility: visible !important; filter: none !important; transform: translateZ(0); }
+body #ui:not(#_):not(#__):not(#k1) .nh .nh-ab.on-cooldown .nh-shoe { opacity: 1 !important; }
 </style>
-<style>:root{--tb-bg:url(assets/img/a170-6b9b1eb2.webp);--tb-kreide:url(assets/img/a141-b0c8777b.webp);--tb-siegel:url(assets/img/a142-1fa33e23.webp);--tb-schrott0:url(assets/img/a143-567b71c5.webp);--tb-schrott1:url(assets/img/a144-428eec97.webp)}</style><style>:root{--mn-bg:url(assets/img/a177-1d8382cc.webp);--ns-ink:url(assets/img/a146-d3c632a4.webp);--ns-siegel2:url(assets/img/a147-e89503f8.webp);--ns-karte:url(assets/img/a148-8118a2c3.webp);--ns-stamp:url(assets/img/a149-2859c7fe.webp);--ns-hudicons:url(assets/img/a150-43f06521.webp);--ws-bg:url(assets/img/a151-ec56701e.webp);--ws-tag:url(assets/img/a152-ca3fbc4a.webp);--ws-brett:url(assets/img/a153-743c169d.webp)}</style>
+<style>:root{--tb-bg:url(assets/img/a170-441dfba1.webp);--tb-kreide:url(assets/img/a141-b0c8777b.webp);--tb-siegel:url(assets/img/a142-1fa33e23.webp);--tb-schrott0:url(assets/img/a143-567b71c5.webp);--tb-schrott1:url(assets/img/a144-428eec97.webp)}</style><style>:root{--mn-bg:url(assets/img/a177-b39b5a73.webp);--rot-bg:url(assets/img/a648-cb26457c.webp);--ns-ink:url(assets/img/a146-d3c632a4.webp);--ns-siegel2:url(assets/img/a147-e89503f8.webp);--ns-karte:url(assets/img/a148-8118a2c3.webp);--ns-stamp:url(assets/img/a149-da2ecbca.webp);--ns-hudicons:url(assets/img/a150-43f06521.webp);--ws-bg:url(assets/img/a151-5209237f.webp);--ws-tag:url(assets/img/a152-ca3fbc4a.webp);--ws-brett:url(assets/img/a153-743c169d.webp)}</style>
 </head><body><canvas id="game"></canvas><div id="ui"></div><script id="font-licenses" type="application/json">{"Spiel": "Originalcode und prozedurale Grafik/Musik: MIT. Copyright (c) 2026 Scrap Buddies contributors. MIT License\n\nCopyright (c) 2026 Scrap Buddies contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n", "Barlow Condensed": "Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Sora": "Sora – Überschriften, Namen, Zahlen (Copyright 2019 The Sora Project Authors, https://github.com/sora-xor/sora-font). SIL Open Font License 1.1, über @fontsource/sora 5.3.0.\n\nCopyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Figtree": "Figtree – Fließtext, Beschriftungen (Copyright 2022 The Figtree Project Authors, https://github.com/erikdkennedy/figtree). SIL Open Font License 1.1, über @fontsource/figtree 5.3.0.\n\nCopyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"}</script></body></html>

@@ -192,3 +192,12 @@ D.update({
 "WAFFEN-CHANCEN":"WEAPON ODDS","Exportiert (Datei + Zwischenablage)":"Exported (file + clipboard)","Schrottsturm":"Scrap storm","Zielen":"Aim",
 })
 D.update({"Sprint-Aufladung":"dash recharge","Weitblick-Linse":"Far-Sight Lens","sehr hoch":"very high","stapelbar":"stacks","NEUE MÖGLICHKEITEN":"NEW OPTIONS"})
+# Symbole durch gezeichnete Icons ersetzt (keine Emoji-/Handy-Zeichen mehr im Text)
+D.update({"HERAUSFORDERUNG ANNEHMEN":"TAKE THE CHALLENGE","MUTATION ERWECKEN":"AWAKEN MUTATION","SICHEREN VORTEIL WÄHLEN":"TAKE THE SAFE BONUS",
+"Risiko:":"Risk:","Sicher: Heilung +":"Safe: healing +","VORRAT ·":"STOCK ·","ZU":"CLOSE","ALLE":"ALL","Stufe":"Tier","Für mehr Sicht: Handy quer halten":"Turn your phone sideways to see more",
+"Farbe kalt – warm":"Color cold – warm","Farbstich kalt – warm":"Tint cold – warm"})
+for _k in list(D):
+    _v = D[_k]
+    for _sym in ("← ", " ▸", " ↗", " ×", "▱ ", " ▱", "↑ "):
+        _v = _v.replace(_sym, "")
+    D[_k] = _v

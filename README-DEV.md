@@ -56,6 +56,25 @@ Englisch ist Standard, Deutsch in den Einstellungen wählbar (`settings.lang`, `
 Neue Texte direkt mit `L("English", "Deutsch")` schreiben. Ältere deutsche Texte übersetzt `I18N` im DOM
 (genaue Treffer, Zahlen als `#`, dann Teilstücke).
 
+## Leistung (Kampf)
+
+- **Spielschleife (`HB`):** Logik weiter in festen 1/60-s-Schritten, gezeichnet wird aber jedes Bildschirmbild. `LERP` merkt
+  vor jedem Schritt die alten Positionen (Spieler, Gegner, Geschosse, Partikel, Effekte, Zahlen, Beute, Begleiter) und
+  zeichnet zwischen den letzten beiden Schritten interpoliert. 120/144-Hz-Bildschirme laufen dadurch flüssig, das Tempo bleibt gleich.
+- **Auflösung (`noteRenderCost`):** Nur im Kampf mit Qualität „Auto“ (Level-up/Pause pausieren das Messfenster, setzen es aber nicht zurück). Bewertet werden 2-s-Fenster aus mittlerem Bildabstand
+  sowie Zeichen- und Logikzeit. Stufen 1 / 0,875 / 0,75 (nie tiefer), danach 4 s Pause, hoch erst nach 6 s stabil schnell.
+  75–144-Hz-Bildschirme gelten nie als langsam. Die alten Sprünge nach Gegnerzahl sind entfernt.
+- **Boden-Kacheln (`natFloor`):** Grundmuster, Bodenbilder, Schatten und Nacht-Abdunklung werden in 512er-Kacheln gebacken
+  (höchstens 2 neue pro Bild, Ersatz aus der alten Auflösung, Speichergrenze). Fließendes Wasser und Lava bleiben bewegt.
+- **Bündeln:** Gegner-Schatten in einem Pfad, runde Partikel und Funken nach Farbe und Deckkraft gebündelt,
+  Schadenszahlen als fertige Bilder (`numSprite`), Brand-Symbol als fester `Path2D`.
+- **Vorladen (`PRE`):** 1,5 s nach dem Ladebildschirm werden Level- und Werkstatt-Bilder dekodiert und Kampf-Sounds
+  (inkl. Kampfmusik) mit niedriger Priorität in den Browser-Cache geholt. Mit laufendem Audio wird die Kampfmusik vorab dekodiert.
+- **Musik nach geschaffter Runde:** In Werkstatt, Risiko-Wahl und der Pause nach „Welle geschafft“ läuft die Musik
+  durch einen Tiefpass (~600 Hz) bei 30 % Lautstärke. In der nächsten Welle klingt sie wieder normal.
+- **Symbole:** Keine Emoji- oder Sonderzeichen-Symbole in der Oberfläche. `ICO` in `src/main.js` liefert gezeichnete SVG-Symbole
+  (Stern, Pfeile, Schrott-Symbol aus dem HUD-Bogen).
+
 ## Nachtschicht-Update
 
 - Gegnerlimit: `enemyLimit`; Spawn-Rhythmus: `spawnPressure` (7 s Druck / 2 s reduzierte Spawns).
