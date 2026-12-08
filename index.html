@@ -4217,6 +4217,7 @@ const qB = () => ({
       particles: 0.8,
       numbers: !0,
       manual: !1,
+      mouseMove: !0,
       uiTheme: "a",
       uiScale: "auto",
       overscan: 0,
@@ -4252,7 +4253,7 @@ function Ug(e) {
     (g.settings.uiTheme = "a"),
     (g.settings.uiScale = typeof B.uiScale == "number" && Number.isFinite(B.uiScale) ? V(Math.round(B.uiScale * 20) / 20, 0.8, 1.5) : "auto"),
     (g.settings.overscan = typeof B.overscan == "number" && Number.isFinite(B.overscan) ? V(Math.round(B.overscan * 100) / 100, 0, 0.1) : 0);
-  for (const Q of ["numbers", "manual", "reducedMotion", "dangerContrast", "muteUnfocused"])
+  for (const Q of ["numbers", "manual", "mouseMove", "reducedMotion", "dangerContrast", "muteUnfocused"])
     typeof B[Q] == "boolean" && (g.settings[Q] = B[Q]);
   // Sprache: neue Spielstände Englisch; ältere Spielstände ohne Sprachwahl bleiben Deutsch
   g.settings.lang = B.lang === "de" || B.lang === "en" ? B.lang : A.stars === void 0 && (Array.isArray(A.history) && A.history.length) ? "de" : "en";
@@ -7353,6 +7354,8 @@ class mi {
       (this.xpDropped = 0),
       (this.formationTimer = 8),
       (this.lastFormation = ""),
+      (this.swarmWave = -1),
+      (this.miniSwarms = 0),
       (this.killStreak = 0),
       (this.streakTime = 0),
       (this.maxKillStreak = 0),
@@ -7569,6 +7572,25 @@ class mi {
       0.24,
       (0.025 + this.wave * 0.001) * this.enemyFactor("elites") * (this.wave >= 12 ? 1.35 : 1),
     );
+  }
+  // t26u: kleiner Schwarm – dicht beieinander, etwas schneller, kommt gemeinsam aus einer Richtung
+  spawnMiniSwarm() {
+    const P = this.player,
+      ang = p(0, Math.PI * 2),
+      d = p(600, 680),
+      n = Math.max(5, Math.round(Math.min(10, 5 + Math.floor(this.wave * 0.25) + this.runDifficulty) * Math.max(0.8, this.foeCount()))),
+      mix = this.wave >= 6 && Math.random() < 0.3,
+      at = (s) => [V(P.x + Math.cos(ang) * d * s, -ARX + 60, ARX - 60), V(P.y + Math.sin(ang) * d * s, this.yMid - ARY + 60, this.yMid + ARY - 60)];
+    let [cx, cy] = at(1);
+    Math.hypot(cx - P.x, cy - P.y) < 420 && ([cx, cy] = at(-1));
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const a = p(0, Math.PI * 2),
+        r = Math.sqrt(Math.random()) * 75,
+        e = this.spawn(mix && i % 3 === 0 ? 2 : 0, cx + Math.cos(a) * r, cy + Math.sin(a) * r, !1, -1);
+      e && ((e.speed *= 1.22), k++);
+    }
+    return (this.miniSwarms = (this.miniSwarms | 0) + 1), (this.lastSwarm = { n: k, x: cx, y: cy, wave: this.wave, t: this.waveTime }), k;
   }
   spawnFormation() {
     const A = this.player,
@@ -9065,6 +9087,12 @@ class mi {
       }
       this.spawnTimer =
         Math.max(0.55, 0.85 - this.wave * 0.014) / (this.danger ? 1.15 : 1) / this.enemyFactor("density") / this.spawnPressure / (this.storm ? 0.6 : 1);
+    }
+    // t26u: Mini-Schwärme – ab Welle 2 kommt ab und zu eine kleine, schnelle Gruppe aus einer Richtung (bewusst ohne Einblendung/Meldung)
+    this.swarmWave !== this.wave && ((this.swarmWave = this.wave), (this.swarmTimer = p(9, 16)));
+    if (this.wave >= 2 && !this.bossWave && (this.swarmTimer -= E) <= 0) {
+      const ok = this.waveTime < this.waveLength - 5 && this.enemies.count < this.enemyLimit - 12 && !(this.wave >= 4 && this.formationTimer > 0 && this.formationTimer < 3);
+      ok && this.spawnMiniSwarm(), (this.swarmTimer = ok ? p(15, 24) : 3);
     }
     if (
       ((this.formationTimer -= E),
@@ -13845,7 +13873,7 @@ class wC {
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div class="nh-tbar" id="time-bar" role="progressbar" aria-label="${L("Time left in this wave", "Restzeit der Welle")}" aria-valuemin="0" aria-valuemax="100"><i id="time-fill"></i></div><div id="time-text" class="nh-time" hidden></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="xp-top" aria-hidden="true"><i id="xp-top-fill"></i></div><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div class="nh-tbar" id="time-bar" role="progressbar" aria-label="${L("Time left in this wave", "Restzeit der Welle")}" aria-valuemin="0" aria-valuemax="100"><i id="time-fill"></i></div><div id="time-text" class="nh-time" hidden></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>${ICO.right}</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>TREFFER-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi nh-shoe" style="--i:2" aria-hidden="true"></i><span id="dash-text">SPRINT</span><kbd>${L("SPACE", "LEER")}</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> / <kbd>${L("MOUSE", "MAUS")}</kbd> Bewegen &nbsp; <kbd>${L("SPACE", "LEER")}</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -14291,6 +14319,7 @@ class wC {
       (document.body.dataset.motion = B.reducedMotion ? "reduced" : "full"),
       this.g.audio.update();
     const o = A.nextElementSibling;
+    A.type === "range" && A.style.setProperty("--p", (((Number(A.value) - Number(A.min)) / (Number(A.max) - Number(A.min) || 1)) * 100).toFixed(1) + "%");
     o?.tagName === "OUTPUT" && (o.textContent = Math.round(Number(E) * 100) + " %"),
       this.g.audio.init(),
       (g === "master" || g === "sfx") && this.g.audio.sound("pickup"),
@@ -16111,12 +16140,15 @@ Object.assign(wC.prototype, {
   },
   // ---------- Einstellungen: Seiten statt Scrollen ----------
   settings() {
+    // t26u: Einstellungen als klare Karten-Zeilen (Name + kurzer Hinweis links, großer Regler rechts)
     const A = this.g.save.data.settings,
       tab = this.setTab || "general",
       pct = (k) => Math.round(Number(A[k]) * 100),
-      slider = (k, l, o = 0, i = 100) => `<label class="kx-row"><span>${l}</span><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" aria-label="${l}"><output>${pct(k)} %</output></label>`,
-      toggle = (k, l) => `<label class="kx-row kx-tog"><span>${l}</span><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><i class="kx-sw" aria-hidden="true"></i></label>`,
-      seg = (act, l, opts, cur) => `<div class="kx-row kx-seg"><span>${l}</span><div>${opts.map(([v, t]) => `<button class="kx-btn kx-s ${String(cur) === String(v) ? "sel" : ""}" data-action="${act}" data-id="${v}">${t}</button>`).join("")}</div></div>`,
+      lab = (l, h) => `<span class="kx-sl"><b>${l}</b>${h ? `<small>${h}</small>` : ""}</span>`,
+      slider = (k, l, h, o = 0, i = 100) => `<label class="kx-row kx-srow kx-rng">${lab(l, h)}<span class="kx-ctl"><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" style="--p:${(((pct(k) - o) / (i - o)) * 100).toFixed(1)}%" aria-label="${l}"><output>${pct(k)} %</output></span></label>`,
+      toggle = (k, l, h) => `<label class="kx-row kx-srow kx-tog kx-${k === "mouseMove" ? "mouse" : "t"}">${lab(l, h)}<span class="kx-ctl"><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><i class="kx-sw" aria-hidden="true"><em>${L("On", "An")}</em><em>${L("Off", "Aus")}</em></i></span></label>`,
+      seg = (act, l, h, opts, cur) => `<div class="kx-row kx-srow kx-seg">${lab(l, h)}<span class="kx-ctl"><span class="kx-segs" role="group" aria-label="${l}">${opts.map(([v, t]) => `<button class="kx-sg ${String(cur) === String(v) ? "sel" : ""}" data-action="${act}" data-id="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join("")}</span></span></div>`,
+      act = (l, h, btns) => `<div class="kx-row kx-srow kx-act">${lab(l, h)}<span class="kx-ctl">${btns}</span></div>`,
       tabs = [
         ["general", L("General", "Allgemein"), "settings"],
         ["sound", L("Sound", "Klang"), "sound"],
@@ -16127,36 +16159,40 @@ Object.assign(wC.prototype, {
     let body = "";
     if (tab === "general")
       body =
-        seg("lang", L("Language", "Sprache"), [["en", "English"], ["de", "Deutsch"]], LANG.cur) +
-        toggle("numbers", L("Damage numbers", "Schadenszahlen")) +
-        toggle("manual", L("Aim by hand", "Selbst zielen")) +
-        toggle("dangerContrast", L("Clear danger marks", "Gefahr deutlich zeigen")) +
-        `<div class="kx-row"><span>${L("How to play", "So geht's")}</span>${this.kxBtn("tutorial", L("Show", "Zeigen"), "kx-s")}</div>`;
+        seg("lang", L("Language", "Sprache"), "", [["en", "English"], ["de", "Deutsch"]], LANG.cur) +
+        toggle("mouseMove", L("Walk with the mouse", "Mit der Maus laufen"), L("Hold the left button: you walk to the pointer", "Linke Taste halten: du läufst zum Zeiger")) +
+        toggle("manual", L("Aim by hand", "Selbst zielen"), L("Shoot where the pointer is", "Schießen, wohin der Zeiger zeigt")) +
+        toggle("numbers", L("Damage numbers", "Schadenszahlen"), L("Numbers above foes", "Zahlen über den Gegnern")) +
+        toggle("dangerContrast", L("Clear danger marks", "Gefahr deutlich zeigen"), L("Red areas stand out more", "Rote Flächen fallen mehr auf")) +
+        act(L("How to play", "So geht's"), "", this.kxBtn("tutorial", L("Show", "Zeigen"), "kx-s"));
     else if (tab === "sound")
       body =
-        slider("master", L("Volume", "Lautstärke")) +
-        slider("sfx", L("Effects", "Effekte")) +
-        slider("music", L("Music", "Musik")) +
-        slider("uiVolume", L("Menu sounds", "Menütöne")) +
-        toggle("muteUnfocused", L("Mute in background", "Im Hintergrund stumm"));
+        slider("master", L("Volume", "Lautstärke"), L("Everything together", "Alles zusammen")) +
+        slider("sfx", L("Effects", "Effekte"), L("Hits, scrap and bangs", "Treffer, Schrott und Knall")) +
+        slider("music", L("Music", "Musik"), "") +
+        slider("uiVolume", L("Menu sounds", "Menütöne"), L("Clicks in menus", "Klicks in Menüs")) +
+        toggle("muteUnfocused", L("Mute in background", "Im Hintergrund stumm"), L("Quiet when you switch away", "Leise, wenn du wegschaltest"));
     else if (tab === "picture")
       body =
-        seg("quality", L("Quality", "Qualität"), [["auto", "Auto"], ["high", L("High", "Hoch")], ["low", L("Fast", "Schnell")]], A.quality) +
-        slider("cameraZoom", L("Zoom", "Zoom"), 60, 120) +
-        seg("uiScale", L("Size", "Größe"), [["auto", "Auto"], [0.9, "90 %"], [1, "100 %"], [1.25, "125 %"]], A.uiScale) +
-        seg("overscan", L("TV edge", "TV-Rand"), [[0, L("Off", "Aus")], [0.04, "4 %"], [0.08, "8 %"]], A.overscan || 0);
+        seg("quality", L("Quality", "Qualität"), L("Fast helps slow computers", "Schnell hilft langsamen Geräten"), [["auto", "Auto"], ["high", L("High", "Hoch")], ["low", L("Fast", "Schnell")]], A.quality) +
+        slider("cameraZoom", L("Zoom", "Zoom"), L("How close the camera is", "Wie nah die Kamera ist"), 60, 120) +
+        seg("uiScale", L("Size", "Größe"), L("Buttons and text", "Knöpfe und Schrift"), [["auto", "Auto"], [0.9, "90 %"], [1, "100 %"], [1.25, "125 %"]], A.uiScale) +
+        seg("overscan", L("TV edge", "TV-Rand"), L("If the TV cuts off the edge", "Falls der Fernseher den Rand abschneidet"), [[0, L("Off", "Aus")], [0.04, "4 %"], [0.08, "8 %"]], A.overscan || 0);
     else if (tab === "effects")
       body =
-        slider("shake", L("Screen shake", "Wackeln")) +
-        slider("flashes", L("Flashes", "Blitze")) +
-        slider("particles", L("Sparkles", "Funken")) +
-        toggle("reducedMotion", L("Less motion", "Weniger Bewegung"));
+        slider("shake", L("Screen shake", "Wackeln"), L("Picture shakes on big hits", "Bild wackelt bei großen Treffern")) +
+        slider("flashes", L("Flashes", "Blitze"), L("Bright flashes", "Helles Aufblitzen")) +
+        slider("particles", L("Sparkles", "Funken"), L("Sparks and dust", "Funken und Staub")) +
+        toggle("reducedMotion", L("Less motion", "Weniger Bewegung"), L("Calmer menus and effects", "Ruhigere Menüs und Effekte"));
     else
       body =
-        `<p class="kx-note">${L("Your progress saves by itself.", "Dein Fortschritt wird von allein gespeichert.")}</p><div class="kx-row kx-acts">${this.kxBtn("exportSave", L("Export", "Exportieren"), "kx-s")}${this.kxBtn("importSave", L("Import", "Importieren"), "kx-s", "", this.returnScreen !== "home")}</div>` +
+        `<p class="kx-note kx-savenote">${x("check")}<span>${L("Your progress saves by itself.", "Dein Fortschritt wird von allein gespeichert.")}</span></p>` +
+        act(L("Back up progress", "Fortschritt sichern"), L("Saves a file on this device", "Speichert eine Datei auf dem Gerät"), this.kxBtn("exportSave", L("Export", "Exportieren"), "kx-s")) +
+        act(L("Load progress", "Fortschritt laden"), this.returnScreen !== "home" ? L("Only in the main menu", "Nur im Hauptmenü") : L("From a saved file", "Aus einer gesicherten Datei"), this.kxBtn("importSave", L("Import", "Importieren"), "kx-s", "", this.returnScreen !== "home")) +
         (this.importError ? `<p class="kx-note kx-warn" role="alert">${L("That file did not work. Nothing changed.", "Die Datei ging nicht. Nichts wurde geändert.")}</p>` : "") +
-        (this.importCandidate ? `<div class="kx-row kx-acts" role="alert"><span>${L("Replace your progress?", "Fortschritt ersetzen?")}</span>${this.kxBtn("confirmImport", L("Yes", "Ja"), "kx-s kx-danger")}${this.kxBtn("cancelImport", L("No", "Nein"), "kx-s")}</div>` : "");
-    return `<section class="kx kx-settings">${this.kxTop(L("Settings", "Optionen"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="setTab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-set">${body}</div></div></section>`;
+        (this.importCandidate ? `<div class="kx-row kx-srow kx-act kx-ask" role="alert">${lab(L("Replace your progress?", "Fortschritt ersetzen?"), "")}<span class="kx-ctl">${this.kxBtn("confirmImport", L("Yes", "Ja"), "kx-s kx-danger")}${this.kxBtn("cancelImport", L("No", "Nein"), "kx-s")}</span></div>` : "");
+    const cur = tabs.find((t) => t[0] === tab) || tabs[0];
+    return `<section class="kx kx-settings">${this.kxTop(L("Settings", "Optionen"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="setTab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-set kx-set-${cur[0]}"><header class="kx-sethead">${x(cur[2])}<h3>${cur[1]}</h3></header><div class="kx-slist">${body}</div></div></div></section>`;
   },
   // ---------- Galerie mit Seiten (Sammlung) ----------
   kxPager(page, pages) {
@@ -16254,7 +16290,7 @@ Object.assign(wC.prototype, {
   tutorial() {
     const m = this.g.mobile,
       it = [
-        ["speed", m ? L("Drag left side to walk", "Links ziehen zum Laufen") : L("WASD: walk", "WASD: laufen")],
+        ["speed", m ? L("Drag left side to walk", "Links ziehen zum Laufen") : L("WASD or hold mouse: walk", "WASD oder Maus halten: laufen")],
         ["damage", L("You attack by yourself", "Du greifst von allein an")],
         ["xp", L("Collect gems & scrap", "Sammle Steine & Schrott")],
         ["dash", m ? L("Tap: dash & power", "Tippen: Sprint & Kraft") : L("Space: dash · E: power", "Leertaste: Sprint · E: Kraft")],
@@ -16590,6 +16626,25 @@ window.addEventListener("mousemove", (e) => {
   (jB = innerWidth / 2 + (e.clientX - innerWidth / 2) / f), (uB = innerHeight / 2 + (e.clientY - innerHeight / 2) / f), (xg = !0);
 });
 window.addEventListener("pointerdown", () => T.init());
+// t26u: Maus-Laufen – linke Maustaste in der Arena gedrückt halten, die Figur läuft zum Mauszeiger.
+// Nur echte Maus (nicht Touch/Stift), nur im Kampf, nicht auf Knöpfen/Menüs; Tastatur hat Vorrang.
+const MWALK = { on: !1, id: -1 };
+function mouseWalkOk() {
+  return eA.data.settings.mouseMove !== !1;
+}
+window.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.button !== 0 || !ag() || !mouseWalkOk()) return;
+  if (e.target?.closest?.("button,input,a,select,label,[data-action],.modal,.modal-wrap,.kx,.kx-modal")) return;
+  const f = overscanFactor();
+  (jB = innerWidth / 2 + (e.clientX - innerWidth / 2) / f), (uB = innerHeight / 2 + (e.clientY - innerHeight / 2) / f);
+  (MWALK.on = !0), (MWALK.id = e.pointerId), document.body.classList.add("ns-mwalk");
+});
+const mouseWalkStop = () => {
+  (MWALK.on = !1), (MWALK.id = -1), document.body.classList.remove("ns-mwalk");
+};
+window.addEventListener("pointerup", (e) => e.pointerType === "mouse" && e.button === 0 && mouseWalkStop());
+window.addEventListener("pointercancel", (e) => e.pointerId === MWALK.id && mouseWalkStop());
+window.addEventListener("blur", mouseWalkStop);
 function YB(e, A = 0) {
   const g = lB[A],
     B = Array.from(navigator.getGamepads?.() || []).filter(Boolean)[A];
@@ -16793,6 +16848,18 @@ function HB(e) {
       M = Number(h.some((c) => RA.has(c))) - Number(s.some((c) => RA.has(c))),
       r = Math.max(1, Math.hypot(U, M));
     (K.input.x = U / r), (K.input.y = M / r);
+    // t26u: Maus-Laufen (nur wenn keine Taste gedrückt ist): sanft anlaufen, nah am Zeiger stehen bleiben
+    if (MWALK.on && !U && !M) {
+      if (!ag() || !mouseWalkOk()) mouseWalkStop();
+      else if (K.player) {
+        const w = OA.worldMouse(jB, uB),
+          dx = w.x - K.player.x,
+          dy = w.y - K.player.y,
+          d = Math.hypot(dx, dy),
+          k = d < 10 ? 0 : Math.min(1, (d - 10) / 50);
+        (K.input.x = k ? (dx / d) * k : 0), (K.input.y = k ? (dy / d) * k : 0);
+      }
+    }
     const Y = qA[0];
     Y.active && ag() && ((K.input.x = Y.x), (K.input.y = Y.y)), YB(e, 0);
   }
@@ -30270,6 +30337,301 @@ body #ui:not(#_):not(#__):not(#k1) .shop-screen.nw :is(.nw-title, .nw-sub, .nw-t
 
 /* t23u: auf dem Handy quer blieb „WELLE n · ÜBERSTANDEN“ in 292 px Breite und brach um, die zweite Zeile lag hinter den Karten */
 body[data-ns="flat"] #ui:not(#_):not(#__) .nw.nwa .nw-tagline { width: auto !important; max-width: none !important; white-space: nowrap !important; }
+/* ===== t26u: Einstellungen neu – klare Karten-Zeilen, große Regler, ohne Scrollen ===== */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tabs {
+  gap: calc(6 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab {
+  gap: calc(10 * var(--u));
+  min-width: calc(128 * var(--u));
+  padding: 0 calc(14 * var(--u)) 0 calc(10 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab .icon {
+  width: max(24px, calc(30 * var(--u)));
+  height: max(24px, calc(30 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tab.sel {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+  border-color: #ffc27a;
+  color: #2a1606;
+  box-shadow: 0 calc(3 * var(--u)) 0 #8a4512;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-content: stretch;
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));
+}
+/* Maus-Laufen gibt es auf Touch-Geräten nicht */
+body.touch-device #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow.kx-mouse {
+  display: none;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(4 * var(--u)) calc(7 * var(--u));
+  border-bottom: 2px solid var(--c-line);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead .icon {
+  width: max(22px, calc(26 * var(--u)));
+  height: max(22px, calc(26 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead h3 {
+  margin: 0;
+  font: 800 max(20px, calc(23 * var(--u))) / 1 var(--f-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-orange);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-slist {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-height: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow {
+  flex: 1 1 0;
+  max-height: calc(62 * var(--u));
+  min-height: 38px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  padding: calc(3 * var(--u)) calc(10 * var(--u)) calc(3 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: var(--c-card);
+  border: 2px solid var(--c-line);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow:hover {
+  border-color: rgba(255, 154, 60, 0.45);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow > span:first-child {
+  flex: none;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(3 * var(--u));
+  min-width: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl b {
+  font: 800 max(16px, calc(17 * var(--u))) / 1.1 var(--f-body);
+  color: var(--c-cream);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl small {
+  font: 600 max(12px, calc(12.5 * var(--u))) / 1.2 var(--f-body);
+  color: var(--c-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(10 * var(--u));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings :is(.kx-rng, .kx-seg) .kx-ctl {
+  width: min(calc(310 * var(--u)), 48vw);
+}
+/* Schieberegler: dicke Spur mit orangem Füllstand, großer Knopf */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: max(30px, calc(30 * var(--u)));
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --tr: max(10px, calc(12 * var(--u)));
+  --th: max(24px, calc(26 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-webkit-slider-runnable-track {
+  height: var(--tr);
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--c-orange) var(--p, 50%), #4a4038 var(--p, 50%));
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--th);
+  height: var(--th);
+  margin-top: calc((var(--tr) - var(--th)) / 2);
+  border-radius: 50%;
+  background: var(--c-cream);
+  border: max(3px, calc(3 * var(--u))) solid var(--c-orange);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-track {
+  height: var(--tr);
+  border-radius: 99px;
+  background: #4a4038;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-progress {
+  height: var(--tr);
+  border-radius: 99px;
+  background: var(--c-orange);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]::-moz-range-thumb {
+  width: var(--th);
+  height: var(--th);
+  border-radius: 50%;
+  background: var(--c-cream);
+  border: 3px solid var(--c-orange);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng input[type="range"]:focus-visible {
+  outline: 3px solid var(--c-orange);
+  outline-offset: 3px;
+  border-radius: 99px;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-rng output {
+  flex: 0 0 max(50px, calc(54 * var(--u)));
+  text-align: right;
+  font: 800 max(16px, calc(18 * var(--u))) / 1 var(--f-head);
+  color: var(--c-cream);
+}
+/* Schalter mit An/Aus-Beschriftung */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw {
+  --sh: max(32px, calc(34 * var(--u)));
+  position: relative;
+  display: block;
+  width: calc(var(--sh) * 2.25);
+  height: var(--sh);
+  border-radius: 99px;
+  background: #4a4038;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw:after {
+  top: 50%;
+  left: 4px;
+  width: calc(var(--sh) - 8px);
+  height: calc(var(--sh) - 8px);
+  transform: translateY(-50%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  transition: left 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw:after {
+  left: calc(100% - var(--sh) + 4px);
+  transform: translateY(-50%);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font: 800 max(13px, calc(14 * var(--u))) / 1 var(--f-head);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: opacity 0.15s;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em:first-child {
+  left: calc(var(--sh) * 0.32);
+  color: #2a1606;
+  opacity: 0;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sw em:last-child {
+  right: calc(var(--sh) * 0.32);
+  color: var(--c-dim);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw em:first-child {
+  opacity: 1;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-tog input:checked + .kx-sw em:last-child {
+  opacity: 0;
+}
+/* Auswahl-Leiste (Sprache, Qualität, Größe, TV-Rand) */
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-segs {
+  display: flex;
+  width: 100%;
+  gap: calc(3 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--c-line);
+  box-sizing: border-box;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: max(32px, calc(32 * var(--u)));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(6 * var(--u));
+  border-radius: 99px;
+  font: 800 max(14px, calc(15 * var(--u))) / 1 var(--f-head);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-cream);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg:hover:not(.sel) {
+  background: rgba(243, 234, 214, 0.1);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sg.sel {
+  background: linear-gradient(180deg, #ffad55, #e47a22);
+  color: #2a1606;
+  box-shadow: 0 2px 0 #8a4512;
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-act .kx-btn {
+  min-width: max(110px, calc(120 * var(--u)));
+  min-height: max(32px, calc(34 * var(--u)));
+  height: max(32px, calc(34 * var(--u)));
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-savenote {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  flex: 0 0 auto;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: rgba(255, 154, 60, 0.12);
+  border: 2px solid rgba(255, 154, 60, 0.35);
+}
+#ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set-save .kx-srow {
+  flex: 0 1 calc(62 * var(--u));
+}
+/* niedrige Handys quer: Hinweise und Kopf schlanker, damit nichts scrollt */
+@media (max-height: 430px) {
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-set {
+    gap: 5px;
+    padding: 7px 9px 9px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead {
+    padding-bottom: 4px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sethead h3 {
+    font-size: 18px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-slist {
+    gap: 4px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-srow {
+    min-height: 34px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl b {
+    font-size: 15px;
+  }
+  #ui:not(#k1):not(#k2):not(#k3) .kx.kx-settings .kx-sl small {
+    font-size: 11.5px;
+  }
+}
 </style>
 <style>:root{--tb-bg:url(assets/img/a170-441dfba1.webp);--tb-kreide:url(assets/img/a141-b0c8777b.webp);--tb-siegel:url(assets/img/a142-1fa33e23.webp);--tb-schrott0:url(assets/img/a143-567b71c5.webp);--tb-schrott1:url(assets/img/a144-428eec97.webp)}</style><style>:root{--mn-bg:url(assets/img/a177-b39b5a73.webp);--rot-bg:url(assets/img/a648-cb26457c.webp);--ns-ink:url(assets/img/a146-d3c632a4.webp);--ns-siegel2:url(assets/img/a147-e89503f8.webp);--ns-karte:url(assets/img/a148-8118a2c3.webp);--ns-stamp:url(assets/img/a149-da2ecbca.webp);--ns-hudicons:url(assets/img/a150-43f06521.webp);--ws-bg:url(assets/img/a151-5209237f.webp);--ws-tag:url(assets/img/a152-ca3fbc4a.webp);--ws-brett:url(assets/img/a153-743c169d.webp)}</style>
 </head><body><canvas id="game"></canvas><div id="ui"></div><script id="font-licenses" type="application/json">{"Spiel": "Originalcode und prozedurale Grafik/Musik: MIT. Copyright (c) 2026 Scrap Buddies contributors. MIT License\n\nCopyright (c) 2026 Scrap Buddies contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n", "Barlow Condensed": "Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Sora": "Sora – Überschriften, Namen, Zahlen (Copyright 2019 The Sora Project Authors, https://github.com/sora-xor/sora-font). SIL Open Font License 1.1, über @fontsource/sora 5.3.0.\n\nCopyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n", "Figtree": "Figtree – Fließtext, Beschriftungen (Copyright 2022 The Figtree Project Authors, https://github.com/erikdkennedy/figtree). SIL Open Font License 1.1, über @fontsource/figtree 5.3.0.\n\nCopyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"}</script></body></html>

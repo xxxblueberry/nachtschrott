@@ -414,12 +414,15 @@ Object.assign(wC.prototype, {
   },
   // ---------- Einstellungen: Seiten statt Scrollen ----------
   settings() {
+    // t26u: Einstellungen als klare Karten-Zeilen (Name + kurzer Hinweis links, großer Regler rechts)
     const A = this.g.save.data.settings,
       tab = this.setTab || "general",
       pct = (k) => Math.round(Number(A[k]) * 100),
-      slider = (k, l, o = 0, i = 100) => `<label class="kx-row"><span>${l}</span><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" aria-label="${l}"><output>${pct(k)} %</output></label>`,
-      toggle = (k, l) => `<label class="kx-row kx-tog"><span>${l}</span><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><i class="kx-sw" aria-hidden="true"></i></label>`,
-      seg = (act, l, opts, cur) => `<div class="kx-row kx-seg"><span>${l}</span><div>${opts.map(([v, t]) => `<button class="kx-btn kx-s ${String(cur) === String(v) ? "sel" : ""}" data-action="${act}" data-id="${v}">${t}</button>`).join("")}</div></div>`,
+      lab = (l, h) => `<span class="kx-sl"><b>${l}</b>${h ? `<small>${h}</small>` : ""}</span>`,
+      slider = (k, l, h, o = 0, i = 100) => `<label class="kx-row kx-srow kx-rng">${lab(l, h)}<span class="kx-ctl"><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" style="--p:${(((pct(k) - o) / (i - o)) * 100).toFixed(1)}%" aria-label="${l}"><output>${pct(k)} %</output></span></label>`,
+      toggle = (k, l, h) => `<label class="kx-row kx-srow kx-tog kx-${k === "mouseMove" ? "mouse" : "t"}">${lab(l, h)}<span class="kx-ctl"><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><i class="kx-sw" aria-hidden="true"><em>${L("On", "An")}</em><em>${L("Off", "Aus")}</em></i></span></label>`,
+      seg = (act, l, h, opts, cur) => `<div class="kx-row kx-srow kx-seg">${lab(l, h)}<span class="kx-ctl"><span class="kx-segs" role="group" aria-label="${l}">${opts.map(([v, t]) => `<button class="kx-sg ${String(cur) === String(v) ? "sel" : ""}" data-action="${act}" data-id="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join("")}</span></span></div>`,
+      act = (l, h, btns) => `<div class="kx-row kx-srow kx-act">${lab(l, h)}<span class="kx-ctl">${btns}</span></div>`,
       tabs = [
         ["general", L("General", "Allgemein"), "settings"],
         ["sound", L("Sound", "Klang"), "sound"],
@@ -430,36 +433,40 @@ Object.assign(wC.prototype, {
     let body = "";
     if (tab === "general")
       body =
-        seg("lang", L("Language", "Sprache"), [["en", "English"], ["de", "Deutsch"]], LANG.cur) +
-        toggle("numbers", L("Damage numbers", "Schadenszahlen")) +
-        toggle("manual", L("Aim by hand", "Selbst zielen")) +
-        toggle("dangerContrast", L("Clear danger marks", "Gefahr deutlich zeigen")) +
-        `<div class="kx-row"><span>${L("How to play", "So geht's")}</span>${this.kxBtn("tutorial", L("Show", "Zeigen"), "kx-s")}</div>`;
+        seg("lang", L("Language", "Sprache"), "", [["en", "English"], ["de", "Deutsch"]], LANG.cur) +
+        toggle("mouseMove", L("Walk with the mouse", "Mit der Maus laufen"), L("Hold the left button: you walk to the pointer", "Linke Taste halten: du läufst zum Zeiger")) +
+        toggle("manual", L("Aim by hand", "Selbst zielen"), L("Shoot where the pointer is", "Schießen, wohin der Zeiger zeigt")) +
+        toggle("numbers", L("Damage numbers", "Schadenszahlen"), L("Numbers above foes", "Zahlen über den Gegnern")) +
+        toggle("dangerContrast", L("Clear danger marks", "Gefahr deutlich zeigen"), L("Red areas stand out more", "Rote Flächen fallen mehr auf")) +
+        act(L("How to play", "So geht's"), "", this.kxBtn("tutorial", L("Show", "Zeigen"), "kx-s"));
     else if (tab === "sound")
       body =
-        slider("master", L("Volume", "Lautstärke")) +
-        slider("sfx", L("Effects", "Effekte")) +
-        slider("music", L("Music", "Musik")) +
-        slider("uiVolume", L("Menu sounds", "Menütöne")) +
-        toggle("muteUnfocused", L("Mute in background", "Im Hintergrund stumm"));
+        slider("master", L("Volume", "Lautstärke"), L("Everything together", "Alles zusammen")) +
+        slider("sfx", L("Effects", "Effekte"), L("Hits, scrap and bangs", "Treffer, Schrott und Knall")) +
+        slider("music", L("Music", "Musik"), "") +
+        slider("uiVolume", L("Menu sounds", "Menütöne"), L("Clicks in menus", "Klicks in Menüs")) +
+        toggle("muteUnfocused", L("Mute in background", "Im Hintergrund stumm"), L("Quiet when you switch away", "Leise, wenn du wegschaltest"));
     else if (tab === "picture")
       body =
-        seg("quality", L("Quality", "Qualität"), [["auto", "Auto"], ["high", L("High", "Hoch")], ["low", L("Fast", "Schnell")]], A.quality) +
-        slider("cameraZoom", L("Zoom", "Zoom"), 60, 120) +
-        seg("uiScale", L("Size", "Größe"), [["auto", "Auto"], [0.9, "90 %"], [1, "100 %"], [1.25, "125 %"]], A.uiScale) +
-        seg("overscan", L("TV edge", "TV-Rand"), [[0, L("Off", "Aus")], [0.04, "4 %"], [0.08, "8 %"]], A.overscan || 0);
+        seg("quality", L("Quality", "Qualität"), L("Fast helps slow computers", "Schnell hilft langsamen Geräten"), [["auto", "Auto"], ["high", L("High", "Hoch")], ["low", L("Fast", "Schnell")]], A.quality) +
+        slider("cameraZoom", L("Zoom", "Zoom"), L("How close the camera is", "Wie nah die Kamera ist"), 60, 120) +
+        seg("uiScale", L("Size", "Größe"), L("Buttons and text", "Knöpfe und Schrift"), [["auto", "Auto"], [0.9, "90 %"], [1, "100 %"], [1.25, "125 %"]], A.uiScale) +
+        seg("overscan", L("TV edge", "TV-Rand"), L("If the TV cuts off the edge", "Falls der Fernseher den Rand abschneidet"), [[0, L("Off", "Aus")], [0.04, "4 %"], [0.08, "8 %"]], A.overscan || 0);
     else if (tab === "effects")
       body =
-        slider("shake", L("Screen shake", "Wackeln")) +
-        slider("flashes", L("Flashes", "Blitze")) +
-        slider("particles", L("Sparkles", "Funken")) +
-        toggle("reducedMotion", L("Less motion", "Weniger Bewegung"));
+        slider("shake", L("Screen shake", "Wackeln"), L("Picture shakes on big hits", "Bild wackelt bei großen Treffern")) +
+        slider("flashes", L("Flashes", "Blitze"), L("Bright flashes", "Helles Aufblitzen")) +
+        slider("particles", L("Sparkles", "Funken"), L("Sparks and dust", "Funken und Staub")) +
+        toggle("reducedMotion", L("Less motion", "Weniger Bewegung"), L("Calmer menus and effects", "Ruhigere Menüs und Effekte"));
     else
       body =
-        `<p class="kx-note">${L("Your progress saves by itself.", "Dein Fortschritt wird von allein gespeichert.")}</p><div class="kx-row kx-acts">${this.kxBtn("exportSave", L("Export", "Exportieren"), "kx-s")}${this.kxBtn("importSave", L("Import", "Importieren"), "kx-s", "", this.returnScreen !== "home")}</div>` +
+        `<p class="kx-note kx-savenote">${x("check")}<span>${L("Your progress saves by itself.", "Dein Fortschritt wird von allein gespeichert.")}</span></p>` +
+        act(L("Back up progress", "Fortschritt sichern"), L("Saves a file on this device", "Speichert eine Datei auf dem Gerät"), this.kxBtn("exportSave", L("Export", "Exportieren"), "kx-s")) +
+        act(L("Load progress", "Fortschritt laden"), this.returnScreen !== "home" ? L("Only in the main menu", "Nur im Hauptmenü") : L("From a saved file", "Aus einer gesicherten Datei"), this.kxBtn("importSave", L("Import", "Importieren"), "kx-s", "", this.returnScreen !== "home")) +
         (this.importError ? `<p class="kx-note kx-warn" role="alert">${L("That file did not work. Nothing changed.", "Die Datei ging nicht. Nichts wurde geändert.")}</p>` : "") +
-        (this.importCandidate ? `<div class="kx-row kx-acts" role="alert"><span>${L("Replace your progress?", "Fortschritt ersetzen?")}</span>${this.kxBtn("confirmImport", L("Yes", "Ja"), "kx-s kx-danger")}${this.kxBtn("cancelImport", L("No", "Nein"), "kx-s")}</div>` : "");
-    return `<section class="kx kx-settings">${this.kxTop(L("Settings", "Optionen"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="setTab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-set">${body}</div></div></section>`;
+        (this.importCandidate ? `<div class="kx-row kx-srow kx-act kx-ask" role="alert">${lab(L("Replace your progress?", "Fortschritt ersetzen?"), "")}<span class="kx-ctl">${this.kxBtn("confirmImport", L("Yes", "Ja"), "kx-s kx-danger")}${this.kxBtn("cancelImport", L("No", "Nein"), "kx-s")}</span></div>` : "");
+    const cur = tabs.find((t) => t[0] === tab) || tabs[0];
+    return `<section class="kx kx-settings">${this.kxTop(L("Settings", "Optionen"))}<div class="kx-main kx-split"><nav class="kx-tabs">${tabs.map(([k, n, ic]) => `<button class="kx-tab ${k === tab ? "sel" : ""}" data-action="setTab" data-id="${k}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="kx-panel kx-set kx-set-${cur[0]}"><header class="kx-sethead">${x(cur[2])}<h3>${cur[1]}</h3></header><div class="kx-slist">${body}</div></div></div></section>`;
   },
   // ---------- Galerie mit Seiten (Sammlung) ----------
   kxPager(page, pages) {
@@ -557,7 +564,7 @@ Object.assign(wC.prototype, {
   tutorial() {
     const m = this.g.mobile,
       it = [
-        ["speed", m ? L("Drag left side to walk", "Links ziehen zum Laufen") : L("WASD: walk", "WASD: laufen")],
+        ["speed", m ? L("Drag left side to walk", "Links ziehen zum Laufen") : L("WASD or hold mouse: walk", "WASD oder Maus halten: laufen")],
         ["damage", L("You attack by yourself", "Du greifst von allein an")],
         ["xp", L("Collect gems & scrap", "Sammle Steine & Schrott")],
         ["dash", m ? L("Tap: dash & power", "Tippen: Sprint & Kraft") : L("Space: dash · E: power", "Leertaste: Sprint · E: Kraft")],
