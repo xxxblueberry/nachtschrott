@@ -1,4 +1,4 @@
-const CACHE = "nachtschrott-phase-healing-v4";
+const CACHE = "nachtschrott-cg-v5";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

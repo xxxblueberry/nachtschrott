@@ -1,6 +1,89 @@
 // ===== t118u: Dev-Menü (nur PC, F1 oder ^/`) – Optik-Regler mit Live-Vorschau, gespeichert in localStorage =====
 const NS_SAVE = "nachtschrott-v1";
 const NS_DEV = "nachtschrott-dev-v1";
+// ===== CrazyGames-SDK v3 + Speicher-Adapter =====
+// Läuft das Spiel in einem iframe (z. B. auf CrazyGames) oder mit ?cg=1, wird das SDK geladen.
+// Speichern über SDK.data (gleiche API wie localStorage), sonst localStorage. Ohne SDK läuft alles wie bisher.
+const PLAT = {
+  sdk: null,
+  env: "none",
+  device: "",
+  inFrame: (() => {
+    try {
+      return window.top !== window.self;
+    } catch {
+      return !0;
+    }
+  })(),
+  wantSdk() {
+    const q = new URLSearchParams(location.search);
+    return this.inFrame || q.has("cg") || q.has("useLocalSdk") || /crazygames|1001juegos/i.test(location.hostname);
+  },
+  local: {
+    getItem: (k) => localStorage.getItem(k),
+    setItem: (k, v) => localStorage.setItem(k, v),
+    removeItem: (k) => localStorage.removeItem(k),
+  },
+  store: null,
+  async init() {
+    this.store = this.local;
+    if (!this.wantSdk()) return;
+    try {
+      await Promise.race([
+        new Promise((res, rej) => {
+          if (window.CrazyGames?.SDK) return res();
+          const s = document.createElement("script");
+          (s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js"), (s.onload = res), (s.onerror = rej), document.head.append(s);
+        }).then(() => window.CrazyGames.SDK.init()),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("sdk timeout")), 6000)),
+      ]);
+      const S = window.CrazyGames.SDK;
+      this.env = S.environment || "none";
+      if (this.env === "disabled" || this.env === "none") return;
+      this.sdk = S;
+      try {
+        this.device = S.user?.systemInfo?.device?.type || "";
+      } catch {}
+      const D = S.data;
+      if (D && typeof D.getItem == "function") {
+        this.store = {
+          getItem: (k) => D.getItem(k),
+          setItem: (k, v) => D.setItem(k, v),
+          removeItem: (k) => D.removeItem(k),
+        };
+        // einmalige Übernahme eines alten localStorage-Spielstands
+        try {
+          if (D.getItem(NS_SAVE) == null) {
+            const old = localStorage.getItem(NS_SAVE) || localStorage.getItem(NS_SAVE + "-backup");
+            old && D.setItem(NS_SAVE, old);
+          }
+        } catch {}
+      }
+    } catch {
+      this.sdk = null;
+    }
+  },
+  // Touch-Steuerung: SDK-Geräteinfo hat Vorrang, sonst Medienabfrage
+  isTouch() {
+    if (this.device === "mobile" || this.device === "tablet") return !0;
+    if (this.device === "desktop") return !1;
+    return typeof matchMedia == "function" && matchMedia("(pointer:coarse)").matches;
+  },
+  playing: !1,
+  setPlaying(on) {
+    if (on === this.playing) return;
+    this.playing = on;
+    try {
+      this.sdk && (on ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop());
+    } catch {}
+  },
+  loadingStop() {
+    try {
+      this.sdk?.game?.loadingStop?.();
+    } catch {}
+  },
+};
+const PLAT_READY = PLAT.init();
 const DEV_KEY = NS_DEV,
   DEV_PCT = (v) => Math.round(v * 100) + " %",
   DEV_SCHEMA = [
@@ -215,7 +298,7 @@ function devSave() {
 }
 function devIsPC() {
   if (typeof matchMedia != "function") return !1;
-  const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const touchOnly = PLAT.isTouch();
   return !touchOnly && !globalThis.nachtschrott?.game?.mobile && innerWidth >= 900;
 }
 function devFmt(it, x) {
@@ -3933,7 +4016,9 @@ const qB = () => ({
       uiTheme: "a",
       uiScale: "auto",
       overscan: 0,
+      lang: "en",
     },
+    stars: {},
     history: [],
     seen: [],
     bestWave: 0,
@@ -3965,6 +4050,8 @@ function Ug(e) {
     (g.settings.overscan = typeof B.overscan == "number" && Number.isFinite(B.overscan) ? V(Math.round(B.overscan * 100) / 100, 0, 0.1) : 0);
   for (const Q of ["numbers", "manual", "reducedMotion", "dangerContrast", "muteUnfocused"])
     typeof B[Q] == "boolean" && (g.settings[Q] = B[Q]);
+  // Sprache: neue Spielstände Englisch; ältere Spielstände ohne Sprachwahl bleiben Deutsch
+  g.settings.lang = B.lang === "de" || B.lang === "en" ? B.lang : A.stars === void 0 && (Array.isArray(A.history) && A.history.length) ? "de" : "en";
   (g.points = N(A.points, 3)), (g.kills = N(A.kills)), (g.bestWave = N(A.bestWave, 0, 0, 1e4));
   const E = tA(A.talents);
   for (const Q of b) N(E[Q.id], 0, 0, Q.max) && (g.talents[Q.id] = N(E[Q.id], 0, 0, Q.max));
@@ -4014,6 +4101,7 @@ function Ug(e) {
             map: lg(a.map, 60),
           };
         }));
+  UNL.parse(A, g);
   const C = tA(A.checkpoint);
   if (
     C.version === 1 &&
@@ -4103,13 +4191,13 @@ class JA {
   error = "";
   constructor() {
     try {
-      const A = localStorage.getItem(NS_SAVE);
+      const A = PLAT.store.getItem(NS_SAVE);
       if (A)
         try {
           this.data = JA.parse(A);
           return;
         } catch {}
-      const g = localStorage.getItem(NS_SAVE + "-backup");
+      const g = PLAT.store.getItem(NS_SAVE + "-backup");
       if (g)
         try {
           (this.data = JA.parse(g)),
@@ -4132,13 +4220,13 @@ class JA {
   }
   write() {
     try {
-      const A = localStorage.getItem(NS_SAVE);
+      const A = PLAT.store.getItem(NS_SAVE);
       if (A)
         try {
           const g = JA.parse(A);
-          localStorage.setItem(NS_SAVE + "-backup", JSON.stringify(g));
+          PLAT.store.setItem(NS_SAVE + "-backup", JSON.stringify(g));
         } catch {}
-      localStorage.setItem(NS_SAVE, JSON.stringify(Ug(this.data))), (this.error = "");
+      PLAT.store.setItem(NS_SAVE, JSON.stringify(Ug(this.data))), (this.error = "");
     } catch {
       this.error =
         "Speicher ist voll oder gesperrt. Fortschritt bleibt in dieser Sitzung. Bitte Sicherung exportieren.";
@@ -7048,6 +7136,8 @@ class mi {
   }
   start(A = this.character, g = this.startWeapon, B = this.difficulty) {
     this.eventWave = 0; this.storm = null;
+    (this.runStars = 0), (this.newUnlocks = []);
+
     this.blades.clear(),
       (this.runTalents = { ...this.save.data.talents }),
       (A = V(Math.floor(Number.isFinite(A) ? A : 0), 0, J.length - 1)),
@@ -9382,6 +9472,7 @@ class mi {
       (this.zones = []),
       (this.ults = []),
       (this.turrets = []),
+      this.awardStars(this.wave >= 10 ? 2 : this.wave >= 5 ? 1 : 0),
       this.wave >= 20 && !this.endless)
     ) {
       this.finish(!0);
@@ -9394,6 +9485,18 @@ class mi {
       (this.clearHoldDone = () => {
         (this.clearHoldDone = null), [4, 9, 14].includes(this.wave) ? this.setPhase("risk") : this.setPhase("shop");
       });
+  }
+  // Sterne pro Arena (★ Welle 5, ★★ Welle 10, ★★★ Boss in Welle 20); nicht in den Endlos-Modi
+  awardStars(n) {
+    if (this.climb || n <= 0 || this.endless) return;
+    const s = this.save.data,
+      id = IA[this.map]?.id;
+    if (!id || (s.stars[id] | 0) >= n) return;
+    const before = UNL.keys(s);
+    (s.stars[id] = n), (this.runStars = (this.runStars | 0) + 1);
+    const fresh = UNL.keys(s).filter((k) => !before.includes(k));
+    (this.newUnlocks = (this.newUnlocks || []).concat(fresh)), this.save.write();
+    this.onToast("★".repeat(n) + " " + L("New star!", "Neuer Stern!") + (fresh.length ? " · " + L("Unlocked", "Freigeschaltet") + ": " + fresh.map((k) => UNL.label(k)).join(", ") : ""));
   }
   makeShop() {
     for (
@@ -9408,7 +9511,7 @@ class mi {
     const A = Math.random() < 0.45;
     return {
       kind: A ? "weapon" : "item",
-      id: A ? j[Math.floor(p(0, j.length))].id : _[Math.floor(p(0, _.length))].id,
+      id: A ? ((W) => W[Math.floor(p(0, W.length))].id)(UNL.openWeapons(this.save.data)) : _[Math.floor(p(0, _.length))].id,
       locked: !1,
       sold: !1,
       tier: A ? Ri(this.wave) : 1,
@@ -9462,7 +9565,7 @@ class mi {
   }
   collectCapsule() {
     const A = this.weapons.filter((B) => B.tier < 4).sort((B, E) => B.tier - E.tier),
-      g = j.filter((B) => !this.weapons.some((E) => E.id === B.id));
+      g = UNL.openWeapons(this.save.data).filter((B) => !this.weapons.some((E) => E.id === B.id));
     if (this.weapons.length < 6 && g.length)
       return this.grantWeapon(g[Math.floor(Math.random() * g.length)].id, 2);
     if (A.length) return this.grantWeapon(A[0].id, 2, 4);
@@ -9843,6 +9946,7 @@ class mi {
         (g.points += 2 + Math.floor(this.wave / 4) + (A ? 5 : 0)),
         (g.bestWave = Math.max(g.bestWave, this.wave)),
         (g.kills += this.kills),
+        A && this.awardStars(3),
         A &&
           (g.difficultyClears[String(this.character)] = Math.max(
             Qg(g.difficultyClears, this.character),
@@ -10321,7 +10425,7 @@ function padConnected() {
 function isDesktopView() {
   const vw = innerWidth || 1280,
     vh = innerHeight || 720;
-  return !(typeof matchMedia == "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) && vw >= 900 && vh >= 480;
+  return !PLAT.isTouch() && vw >= 900 && vh >= 480;
 }
 // t149u: Hintergrund über die (am PC jetzt kleinere) 1280×720-Bühne hinaus fortsetzen – gespiegelte Ränder, nach außen abgedunkelt, damit kein schwarzer Rahmen entsteht
 function nsBgExt(A, img, X0, Y0, w, h, vw, vh) {
@@ -10440,7 +10544,7 @@ class FC {
         width: g + "px",
         height: B + "px",
       });
-    const E = matchMedia("(pointer:coarse)").matches;
+    const E = PLAT.isTouch();
     (this.game.mobile = E),
       (this.dpr = this.targetDpr),
       (this.canvas.width = Math.round(g * this.dpr)),
@@ -10494,8 +10598,24 @@ class FC {
       (hQ.fillStyle = hG),
       hQ.fillRect(0, 0, g, B);
   }
+  // Auflösung: im Menü begrenzt; im Kampf (Auto) zusätzlich nach Bildzeit geregelt (dynScale 0,5…1)
+  dynScale = 1;
+  dynSlow = 0;
+  dynFast = 0;
   get targetDpr() {
-    if (this.mode === "menu") return devicePixelRatio || 1;
+    const px = Math.max(1, (this.viewport?.width || 1280) * (this.viewport?.height || 720));
+    if (this.mode === "menu") return Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / px));
+    const A = this.game.save.data.settings.quality;
+    return A === "auto" ? this.autoDpr * this.dynScale : this.autoDpr;
+  }
+  updateDynScale(ms) {
+    if (this.mode === "menu" || this.game.save.data.settings.quality !== "auto" || this.game.phase !== "combat") return;
+    // ms = echte Zeit zwischen zwei gezeichneten Bildern
+    ms > 21 ? ((this.dynSlow += ms), (this.dynFast = 0)) : ms < 17.5 ? ((this.dynFast += ms), (this.dynSlow = Math.max(0, this.dynSlow - ms * 0.5))) : 0;
+    this.dynSlow > 1200 && ((this.dynScale = Math.max(0.5, this.dynScale * 0.85)), (this.dynSlow = 0));
+    this.dynFast > 5e3 && ((this.dynScale = Math.min(1, this.dynScale * 1.08)), (this.dynFast = 0));
+  }
+  get autoDpr() {
     const A = this.game.save.data.settings.quality;
     return A === "low"
       ? 0.75
@@ -12197,6 +12317,10 @@ class FC {
   render(A) {
     const g = this.viewport;
     [g.x, g.y, g.width, g.height, this.mode].join(":") !== this.viewportKey && this.resize();
+    {
+      const now = performance.now();
+      this.lastRenderAt && this.updateDynScale(now - this.lastRenderAt), (this.lastRenderAt = now);
+    }
     const E = this.targetDpr;
     if (Math.abs(this.dpr - E) > 0.08) {
       if (this.pendingDpr !== E) { this.pendingDpr = E; this.pendingDprAt = performance.now(); }
@@ -13003,7 +13127,6 @@ class FC {
 const tB = 8,
   hB = {
     play: 0,
-    coop: 1,
     characters: 2,
     talents: 3,
     collection: 4,
@@ -13169,7 +13292,7 @@ class wC {
   lastTouchAction = "";
   lastTouchAt = 0;
   button(A, g, B = "secondary", E = "", o = !1) {
-    return `<button ${["fullscreen", "quit", "pause"].includes(A) ? `aria-label="${{ fullscreen: "Vollbild", quit: "Beenden", pause: "Pause" }[A]}"` : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
+    return `<button ${A === "pause" ? 'aria-label="Pause"' : ""} class="${B}" data-action="${A}" data-id="${E}" ${o ? "disabled" : ""}>${g}</button>`;
   }
   header(A, g, B = "") {
     return `<header class="header"><div><div class="eyebrow">NACHTSCHROTT / ${g}</div><h2 style="margin-top:7px">${A}</h2></div><div class="row">${B}${this.button("back", "← Zurück", "secondary compact")}</div></header>`;
@@ -13180,13 +13303,14 @@ class wC {
     (this.r.mode =
       [
         "home",
-        "characters",
+        "flow",
         "talents",
         "collection",
         "challenges",
         "stats",
         "credits",
       ].includes(this.screen) ||
+      (this.screen === "tutorial" && A.phase === "menu") ||
       (this.screen === "settings" && this.returnScreen === "home")
         ? "menu"
         : "game"),
@@ -13202,8 +13326,11 @@ class wC {
       case "home":
         g = this.home();
         break;
-      case "characters":
-        g = this.characters();
+      case "flow":
+        g = this.flow();
+        break;
+      case "tutorial":
+        g = (A.phase === "menu" ? "" : this.hud()) + this.tutorial();
         break;
       case "combat":
         g = this.hud();
@@ -13244,9 +13371,6 @@ class wC {
         break;
       case "credits":
         g = this.credits();
-        break;
-      case "quit":
-        g = `<section class="screen dim"><div class="quit panel" style="padding:40px"><div class="eyebrow">BIS ZUR NÄCHSTEN NACHT</div><h2 style="margin:15px 0">Feierabend.</h2><p class="muted">Dein Fortschritt ist gespeichert. Du kannst diesen Tab jetzt schließen.</p><div style="margin-top:25px">${this.button("home", "Doch noch eine Runde", "primary")}</div></div></section>`;
         break;
     }
     const B = document.activeElement,
@@ -13298,46 +13422,6 @@ class wC {
       ["combat", "level", "pause"].includes(this.screen) && this.updateHUD(!0),
       A.save.error && this.screen === "home" && this.toast(A.save.error);
   }
-  credits() {
-    const A = JSON.parse(document.getElementById("font-licenses")?.textContent || "{}"),
-      g = (B) => B.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-    return `<section class="screen dim">${this.header("Gezeichnet für die Nachtschicht.", "Credits & Lizenzen")}<div class="panel rules"><h3>Nachtschrott / Stufe 11 · Drei Gesichter</h3><p style="margin:15px 0">Alle sechs Helden samt 54 Posen stammen aus deinen bereitgestellten Sprite-Sheets. Waffen und Gegner aus den Konzepten, drei Arenaböden wurden im gewünschten Stil erzeugt. Gecachte Rastergrafik, nahtlose Ganzfiguren-Animationen, Sprint-Effekte und prozedurale Arenadetails ergänzen sie. Keine Assets aus anderen Spielen.</p><p style="margin:0 0 15px">Geräusche: echte Aufnahmen ausschließlich unter CC0 1.0 (gemeinfrei) – Kenney (kenney.nl: Impact, Sci-Fi, RPG, Interface, Casino); The Free Firearm Sound Library (Jaszczak, Nelson, Heras, Nanney); Still North Media (Medieval Weapon Impacts/Textures); StarNinjas (Sword Sound Effects); artisticdude (Swishes); Ogrebane (Monster Sound Pack); rubberduck (Creature SFX, Bang SFX, SFX Loops); yd (Factory Ambiance); JaggedStone (Dungeon Ambience); SketchMan3 (Wind Whoosh Loop), alle über OpenGameArt.org. Geschichtet und bearbeitet für dieses Spiel.</p><p style="margin:0 0 15px">Stufe 10: Levelaufstieg-, Wellen- und Magnet-Klang mit „Chimey UI Sounds“ von MouseBYTE (CC0, OpenGameArt.org). Ultis aus denselben CC0-Bibliotheken neu geschichtet. Arenaböden, Schachtböden und das Eisen-und-Messing-Menü aus CC0-Texturen von ambientCG (Lennart Demes): PavingStones150/130, Tiles138/074, DiamondPlate008C, Metal053B/047B/038/009, MetalWalkway014, Planks040, Rock051/064, Ground054, Leather037, MetalPlates013, Rust004, PaintedMetal009 – gemalt nachbearbeitet. Die 13 neuen Gegner der Nachtschicht stammen aus deinen bereitgestellten Sprite-Sheets. Nachtwiese (Gras, Spur, Pfütze) sowie Schachtboden und Gleise des Abstiegs stammen aus deinen bereitgestellten Kacheln.</p><p style="margin:0 0 15px">Effekte: fünf Explosions-, Treffer-, Poof- und Blitz-Animationen basieren auf pixelfx von Patch (MIT; Teile nach Hugo Duprez’ Sprite Fusion VFX, MIT), von uns entpixelt, umgefärbt und mit Leuchten, Licht und eigenen Partikeln erweitert. Lizenz und Hinweis: licenses/pixelfx-LICENSE.txt, pixelfx-NOTICE.md.</p><p style="margin:0 0 15px">Stufe 11: Drei schlichte Oberflächen (Werkbank, Nachtschrift, Grafit) mit einem eigens erzeugten Symbolsatz, je Design umgefärbt. Lichtgabel samt Schuss- und Treffereffekt aus deinen bereitgestellten Sheets. Ihre Klänge sind eigene Synthese (Bogenentladung, Knistern, Raumhall), geschichtet mit Tesla-Funkenaufnahmen von BMacZero (Brian MacIntosh, „Electricity Sound Effects“, CC0, OpenGameArt.org) und Kenneys Impact Sounds (CC0). Die Grubenfackeln im Abstieg basieren auf dem pixelfx-Effekt „fire/torch“ von Patch (MIT; Flamme nach Hugo Duprez’ Sprite Fusion, MIT), entpixelt und warm umgefärbt; die Säulen sind aus ambientCG Rock051 (CC0) gemalt.</p><p style="margin:0 0 15px">Der Hof: Hof, Häuser, Seilbahn, Brücke und Bach sind deine eigene gemalte Hofszene samt Ebenen (Vordergrund, Gebäude, Wasser) – 1:1 übernommen. Das Wasser fließt als aus deiner Wasserebene gebackene Schleife; die feinen Rauchfahnen aus den Kaminen nutzen Kenneys „Particle Pack“ (CC0).</p><p style="margin:0 0 15px">Der Hof bei Tag: Pollen, Blütenblätter und Staubflocken sowie das leichte Wiegen von Bäumen und Blumen entstehen zur Laufzeit aus deinem eigenen Hofbild (keine neuen Texturen). Die Ringe vor Werkstatt und Unterkunft sind eigene Malerei.</p><p style="margin:0 0 15px">Arenen: Nachtwiese und Erzgrube sind deine beiden gemalten Kampfarenen, 1:1 und in voller Auflösung übernommen. Damit auf keinem Bildschirm ein Rand entsteht, wurden sie im selben Malstil nahtlos erweitert; Felsen, Mauern und Plateaus sind direkt aus deinen Bildern ausgeschnitten.</p><p style="margin:0 0 15px">Talentbaum (Werkstatt): Hintergrund mit Spotlicht und NS-Stempel, Kreide- und Wachssiegel-Knoten, Schrotthaufen für dieses Spiel nach Konzept B erzeugt und nachbearbeitet. Klänge eigene Synthese (Kreide, Röhrenbrummen, Flackern, Siegel-Schlag, Bröseln), geschichtet mit „RPG Sounds“ von Kenney (kenney.nl, CC0 1.0, über OpenGameArt.org).</p><p style="margin:0 0 15px">Hauptmenü, Kampf-HUD und Levelaufstieg (Noir-Kreide): Menü-Hintergrund mit Schrotthaufen, Tuscherahmen, Kartenrücken, Wachssiegel und HUD-Symbole für dieses Spiel nach den eigenen Konzepten erzeugt und nachbearbeitet.</p><p style="margin:0 0 15px">Werkstatt (Noir-Kreide, Konzept B): Werkzeugwand mit Glühbirne und Werkbank, hängende Preis-Etiketten und das Klemmbrett für „Dein Build“ für dieses Spiel nach dem eigenen Konzept erzeugt und nachbearbeitet; Siegel, Stempel und Tuscherahmen aus Stufe 14.7 wiederverwendet. Klänge: dieselben CC0-Aufnahmen und eigene Synthese (Papier, Stempel, Kreide, Münzen) – keine neuen Quellen.</p><p style="margin:0 0 15px">Übrige Bildschirme (Noir-Kreide, Stufe 14.9): Einstellungen, Pause, Sammlung, Statistiken, Herausforderungen, Einsatzvorbereitung, Unterkunft, Zwei-Spieler-Vorbereitung, Hof-Menü, Dialoge und Ergebnis nutzen den Menü-Hintergrund, Tuscherahmen, Wachssiegel und NS-Stempel aus Stufe 14.7 – keine neuen Grafiken oder Klänge.</p><p style="margin:0 0 15px">Karten im Noir-Look (Stufe 15.0): Hof, Nachtwiese, Rosthof, Pumpwerk, Mondkathedrale, Kupfersternwarte, Aufstieg und Abstieg nach den eigenen Noir-Konzepten für dieses Spiel erzeugt, nahtlos nach außen erweitert und in voller Auflösung nachbearbeitet; Deckung, Ausschnitte, Wasser und Lichter daraus gebacken. Die Erzgrube bleibt unverändert.</p><p style="margin:0 0 15px">Stufe 15.5 (Waffenklang): Nagelfeger, Donnerbüchse, Nietenrepetierer, Kurbelkanone sowie Pistolen-, Schrot- und Geschützschuss aus echten Schussaufnahmen der „Free Firearm Sound Library“ (Jaszczak, Nelson, Heras, Nanney; CC0 1.0): Carl Gustav M45, Benelli Nova, Winchester Model 12, Charles Daly, Mossberg 190, PPSh, AK-47, AR-15, Walther PPQ, 1911, Ruger Mark III – je Schuss aus Knall, Körper, Raumhall und Tiefdruck geschichtet. Pumpen: „Shotgun Reload Sound effects“ von zer0_sol (CC0 1.0). Treffer, Kills, Mechanik: Kenney „Impact Sounds“ (CC0 1.0). Hülsenklirren: „Metal Impact Sounds“ von BMacZero (Brian MacIntosh, CC0 1.0). Alle über OpenGameArt.org bzw. kenney.nl; Hinweis: licenses/sfx-cc0-NOTICE.md.</p><p style="margin:0 0 15px">Musik (CC0 1.0, gemeinfrei, über OpenGameArt.org): Hof – „Quaint Town“ von neonarkade; Kampf – „Heavy Battle 1“ von MintoDog. Geschnitten, gemastert und als nahtlose Schleife kodiert.</p><p>Schriften: Sora – The Sora Project Authors (2019); Figtree – The Figtree Project Authors (2022); Barlow Condensed – The Barlow Project Authors (2017). Unverändert eingebettete WOFF2-Dateien via Fontsource, SIL Open Font License 1.1 (Lizenztexte unten und in licenses/).</p>${Object.entries(
-      A,
-    )
-      .map(
-        ([B, E]) =>
-          `<details style="margin-top:20px;border-top:1px solid #7388a344;padding-top:15px"><summary>${B} / Lizenz lesen</summary><pre style="white-space:pre-wrap;font:11px Figtree;line-height:1.7;color:#cfc6b4">${g(E)}</pre></details>`,
-      )
-      .join("")}</div></section>`;
-  }
-  home() {
-    // t105u: Hauptmenü 1:1 nach Konzept A (Noir-Kreide). Hintergrund, Lichtkegel, Held und Glut zeichnet der Renderer (menuNoir).
-    const A = this.g,
-      g = J[A.character],
-      cp = A.save.data.checkpoint,
-      nav = [
-        ["talents", "Talentbaum", `${A.save.data.points} Punkte bereit`, "talents"],
-        ["collection", "Sammlung", "Waffen & Synergien", "collection"],
-        ["challenges", "Herausforderungen", "Vier Aufträge", "challenges"],
-        ["stats", "Statistiken", "Deine Runs", "stats"],
-        ["settings", "Einstellungen", "Klang & Effekte", "settings"],
-      ];
-    return `<section class="screen home nm ${cp ? "nm-cp" : ""} ${this.nmLast ? "nm-static" : ""}" id="nm-screen"><div class="nm-stage ns-stage"><div class="nm-box"><div class="nm-tools">${this.button("fullscreen", x("fullscreen"), "nm-tool")}${this.button("quit", x("quit"), "nm-tool")}</div><div class="nm-eyebrow">NACHTSCHROTT / HAUPTMENÜ</div><h1 class="nm-title">NACHTSCHROTT</h1><i class="nm-hazard"></i><p class="nm-tag">Schrott sammeln. Nacht überstehen.</p><div class="nm-actions">${cp ? `<button class="nm-play continue-run" data-action="continueRun" data-id=""><i class="nm-tri"></i><span>Fortsetzen · Welle ${cp.wave}</span></button>` : ""}<button class="nm-play play ${cp ? "nm-alt" : ""}" data-action="play" data-id=""><i class="nm-tri"></i><span>${cp ? "Neuer Lauf" : "Spielen"}</span></button></div><nav class="nm-nav">${nav.map(([a, n, s, ic]) => `<button class="nm-link" data-action="${a}" data-id="" title="${s}" aria-label="${n} · ${s}">${x(ic)}<span>${n}</span></button>`).join("")}</nav><div class="nm-plate"><button class="nm-arrow" data-action="preview" data-id="-1" aria-label="Vorheriger Held">‹</button><div class="nm-plate-text"><small>${g.title}</small><h3>${g.name}</h3><span class="nm-dots" aria-label="Held ${A.character + 1} von ${J.length}">${J.map((i, I) => `<i class="${I === A.character ? "on" : ""}"></i>`).join("")}</span></div><button class="nm-arrow" data-action="preview" data-id="1" aria-label="Nächster Held">›</button></div><footer class="nm-counts"><span><b>06+2</b><small>ARENEN</small></span><span><b>${String(j.length).padStart(2, "0")}</b><small>WAFFEN</small></span><span><b>04</b><small>BOSSE</small></span></footer>${this.button("credits", "Credits & Lizenzen", "nm-credits")}</div></div></section>`;
-  }
-  themeSwitch() {
-    return "";
-    const A = this.g.save.data.settings.uiTheme;
-    return `<div class="theme-switch" role="group" aria-label="Oberfläche wählen">${LA.map((g) => `<button class="theme-pill ${A === g.id ? "selected" : ""}" data-action="uiTheme" data-id="${g.id}" title="Oberfläche ${g.id.toUpperCase()}: ${g.name}" aria-pressed="${A === g.id}">${g.id.toUpperCase()}</button>`).join("")}</div>`;
-  }
-  themeChooser() {
-    return "";
-    const A = this.g.save.data.settings.uiTheme;
-    return `<section class="theme-chooser"><h3>${x("settings")}Oberfläche</h3><p class="notice">Drei schlichte Designs mit eigenem Aufbau, eigener Schrift und Farbtemperatur. Wirkt sofort in Menüs und im Kampf.</p><div class="theme-cards">${LA.map((g) => `<button class="theme-card theme-card-${g.id} ${A === g.id ? "selected" : ""}" data-action="uiTheme" data-id="${g.id}" aria-pressed="${A === g.id}"><span class="theme-mini" data-mini="${g.id}"><i class="mini-bar"></i><i class="mini-icon" style="--ix:0;--iy:2"></i><i class="mini-icon" style="--ix:1;--iy:2"></i><i class="mini-icon" style="--ix:${2 + LA.indexOf(g)};--iy:2"></i></span><b><em>${g.id.toUpperCase()}</em>${g.name}</b><small>${g.short}</small><span class="theme-desc">${g.desc}</span><span class="theme-state">${A === g.id ? "AKTIV" : "WÄHLEN"}</span></button>`).join("")}</div></section>`;
-  }
-  climbCards() {
-    const A = this.g;
-    return `<div class="section-title">SONDERMODI · ENDLOS</div><div class="map-grid climb-grid">${GA.map((g, B) => `<button class="map-card climb-card climb-${g.id} ${A.climb === B + 1 ? "selected" : ""}" data-action="climb" data-id="${B + 1}" title="${g.desc}"><span class="map-art"><img src="${Bg[g.floor]}" alt=""></span><span><b>${g.dir < 0 ? "▲" : "▼"} ${g.name}</b><small>${g.short} · ${g.desc}</small></span><i>${A.climb === B + 1 ? "●" : "○"}</i></button>`).join("")}</div>`;
-  }
   arenaThumb(A) {
     if (typeof ARKDEF < "u" && ARKDEF[A]) return ARKDEF[A].img.thumb;
     let g = this.arenaThumbs.get(A);
@@ -13366,32 +13450,6 @@ class wC {
       g
     );
   }
-  heroRoom() {
-    const A = this.g,
-      g = J[A.character];
-    return `<section class="screen character-screen character2 char-hero">${this.header("Die Schlafbaracke.", "Unterkunft · Heldenwahl")}<div class="left"><div class="section-title">WER GEHT HEUTE NACHT RAUS?</div><div class="character-grid hero-roster">${J.map((B, E) => `<button class="char-card hero-tile ${A.character === E ? "selected" : ""}" data-action="character" data-id="${E}" aria-pressed="${A.character === E}" title="${B.name} · ${B.title}"><span class="tile-portrait"><img class="portrait" src="${d.thumb("hero" + E)}" alt=""></span><b>${B.name}</b></button>`).join("")}</div><p class="notice">Dein Held läuft mit dir durch den Hof. Arena, Startwaffe und Schwierigkeit wählst du an der Brücke.</p><div class="row start-row">${this.button("back", x("play") + " Mit " + g.name + " zurück in den Hof", "primary")}</div></div><div class="character-info hero-sheet"><div class="eyebrow">${g.title}</div><h2>${g.name}</h2><p class="sub">${g.desc}</p><div class="sheet-chips">${g.perk
-      .split(" · ")
-      .map((B) => `<span class="chip">${B}</span>`)
-      .join(
-        "",
-      )}</div><div class="sheet-ability"><span class="ability-badge">${Fg(A.character)}</span><span><b>${CA[A.character].name}</b><small>${CA[A.character].desc}</small></span></div></div></section>`;
-  }
-  characters() {
-    const A = this.g,
-      g = J[A.character],
-      B = j.find((o) => o.id === A.startWeapon);
-    if (this.charMode === "hero") return this.heroRoom();
-    const E =
-      this.charMode === "run"
-        ? this.header("Raus in die Nacht.", "Die Brücke · Einsatzvorbereitung")
-        : this.header("Deine Nacht. Deine Regeln.", "Einsatzvorbereitung");
-    return `<section class="screen character-screen character2 ${this.charMode === "run" ? "char-run" : ""}">${E}<div class="left"><div class="section-title">01 / WÄHLE DEINEN HELDEN</div><div class="character-grid hero-roster">${J.map((o, i) => `<button class="char-card hero-tile ${A.character === i ? "selected" : ""}" data-action="character" data-id="${i}" aria-pressed="${A.character === i}" title="${o.name} · ${o.title}"><span class="tile-portrait"><img class="portrait" src="${d.thumb("hero" + i)}" alt=""></span><b>${o.name}</b></button>`).join("")}</div><div class="section-title">02 / WÄHLE DEINE ARENA</div><div class="map-grid">${IA.map((o, i) => `<button class="map-card ${A.map === i && !A.climb ? "selected" : ""} map-${i}" data-action="map" data-id="${i}" title="${o.desc}"><span class="map-art"><img src="${this.arenaThumb(i)}" alt=""></span><span><b>${o.name}</b><small>${o.mechanic}</small></span><i>${A.map === i && !A.climb ? "●" : "○"}</i></button>`).join("")}</div>${this.climbCards()}<div class="section-title">03 / DEINE ERSTE WAFFE <span>1 / 6 PLÄTZE</span></div><div class="loadout">${j.map((o) => `<button class="weapon-choice ${A.startWeapon === o.id ? "selected" : ""}" data-action="startWeapon" data-id="${o.id}" title="${o.desc}">${x(o.id, o.color)}<span><b>${o.name}</b><small>${o.tag.split(" · ")[0]}</small></span></button>`).join("")}</div><div class="weapon-description"><b>${B.name}</b><p>${B.desc}</p></div><p class="notice">20 Wellen mit Werkstattpausen · Elite in 5/10/15 · Abschlussboss in 20.<br>Schrottsturm in 4/8/12/16: Die sichere Fläche schrumpft vorübergehend. Rot verletzt nur Spieler, Gegner sind immun. Drei Sekunden Vorwarnung.</p>${this.difficultySelect()}${A.save.data.checkpoint ? '<p class="notice">Ein neuer Lauf ersetzt deinen gespeicherten Wellenbeginn.</p>' : ""}<div class="row start-row">${this.button("start", x("play") + " Rein in die Nacht · " + gA[A.difficulty].name, "primary")}${this.button("talents", x("talents") + A.save.data.points + " Talentpunkte", "secondary")}</div></div><div class="character-info hero-sheet"><div class="eyebrow">${g.title}</div><h2>${g.name}</h2><p class="sub">${g.desc}</p><div class="sheet-chips">${g.perk
-      .split(" · ")
-      .map((o) => `<span class="chip">${o}</span>`)
-      .join(
-        "",
-      )}</div><div class="sheet-ability"><span class="ability-badge">${Fg(A.character)}</span><span><b>${CA[A.character].name}</b><small>${CA[A.character].desc}</small></span></div><span class="pill">${A.climb ? GA[A.climb - 1].name + " · endlos · Endgegner alle 10 Wellen" : IA[A.map].name + " · 20 Wellen · Elite 5/10/15 · Boss 20"}</span></div></section>`;
-  }
   nhSlots(W, owner = "") {
     return `<div class="hotbar nh-slots">${Array.from({ length: 6 }, (g, B) => {
       const E = W[B];
@@ -13411,49 +13469,10 @@ class wC {
       }
     }
   }
-  difficultySelect() {
-    const A = this.g,
-      g = gA[this.difficultyInfo],
-      B = this.difficultyInfo > A.maxDifficulty(),
-      E = [
-        ["hp", "Gegner-LP", `+${rA(g.hp)} %`],
-        ["damage", "Gegnerschaden", `+${rA(g.damage)} %`],
-        ["speed", "Gegnertempo", `+${rA(g.speed)} %`],
-        ["challenges", "Spawn-Dichte", `+${rA(g.density)} % + Formationen`],
-        ["armor", "Elitechance", `×${g.elites.toLocaleString("de-DE")} · spät +35 %`],
-        ["challenges", "Boss-LP", `+${rA(g.bossHp)} %`],
-        ["regen", "Heilwirkung", `${Math.round(g.healing * 100)} %`],
-        ["economy", "Schrottertrag", `${Math.round(g.economy * 100)} %`],
-        ["economy", "Kauf-/Würfelpreise", `+${rA(g.prices)} %`],
-        ["hp", "Wellenheilung", `${Math.round(g.waveHeal * 100)} % max. LP`],
-        ["map", "Zange / Ring", `frühestens alle ${g.formationInterval} Sek. ab Welle 4`],
-        [
-          "ability",
-          "Boss-Zusatzmuster",
-          ["Zange / Fächer / Sichel", "+ verzögerter Mittelschlag", "+ gestaffelte Nachbeben"][
-            this.difficultyInfo
-          ],
-        ],
-      ];
-    return (
-      E.push(
-        ["economy", "Beutevorrat / Welle", `${g.scrapBase} + ${g.scrapPerWave} × Welle Schrott`],
-        ["pickup", "EP-Vorrat / Welle", `${g.xpBase} + ${g.xpPerWave} × Welle EP`],
-      ),
-      `<section class="difficulty-select"><div class="section-title">04 / WIE VIEL NACHT? <span>${gA[A.difficulty].name.toUpperCase()} GEWÄHLT</span></div><div class="difficulty-options">${gA.map((o, i) => `<button data-action="difficulty" data-id="${i}" class="difficulty-card ${A.difficulty === i ? "selected" : ""} ${this.difficultyInfo === i ? "viewing" : ""} ${i > A.maxDifficulty() ? "locked" : ""}" style="--difficulty-color:${o.color}" aria-pressed="${A.difficulty === i}"><span>${x(i === 0 ? "challenges" : i === 1 ? "damage" : "ability", o.color)}<b>${o.name}</b></span><small>${i > A.maxDifficulty() ? "GESPERRT · DETAILS ANSEHEN" : A.difficulty === i ? "FÜR DEN RUN GEWÄHLT" : "AUSWÄHLEN"}</small></button>`).join("")}</div><details class="difficulty-details" ${B ? "open" : ""} style="--difficulty-color:${g.color}"><summary>MODIFIKATOREN <span>+${rA(g.hp)} % LP · +${rA(g.speed)} % Tempo · +${rA(g.density)} % Gegner · ${Math.round(g.healing * 100)} % Heilwirkung</span></summary><div class="difficulty-title"><b>${g.name} · ${g.subtitle}</b><span>${B ? `Erst ${gA[this.difficultyInfo - 1].name} mit ${J[A.character].name} gewinnen.` : "Telegraphen bleiben unverändert lang. Kein Gegner erscheint direkt auf dir."}</span></div><div class="difficulty-modifiers">${E.map(([o, i, I]) => `<div>${x(o)}<span>${i}</span><b>${I}</b></div>`).join("")}</div><p>Werte relativ zur ursprünglichen Basis, zusätzlich zur Wellenskalierung. Schwer/Albtraum: Gegnerwerte wachsen von Normal (Welle 1) bis zu diesen Werten (Welle 8), damit Startwaffen fair bleiben. Beutevorrat vor Ertragsfaktor; Bossbeute zusätzlich. Heilung außer Startleben/Max-LP-Zuwachs. Zangen und Ringe lassen einen Fluchtkorridor offen.</p></details></section>`
-    );
-  }
-  difficultyRecords() {
-    const A = this.g.save.data;
-    return `<div class="difficulty-records">${J.map((g, B) => {
-      const E = Qg(A.difficultyClears, B);
-      return `<div class="panel"><img src="${d.thumb("hero" + B)}" alt=""><span><b>${g.name}</b><small>HÖCHSTER GEMEISTERTER GRAD</small><strong style="color:${E >= 0 ? gA[E].color : "#8f887c"}">${E >= 0 ? gA[E].name : "Noch keiner"}</strong><small>${E === 2 ? "Alle Grade freigeschaltet" : gA[Math.min(2, E + 1)].name + " spielbar"}</small></span></div>`;
-    }).join("")}</div>`;
-  }
   hud() {
     // t105u: Kampf-HUD 1:1 nach Konzept A (Noir-Kreide): Lebens-Tafel oben links, Welle mittig, Schrott + Pause rechts, Sprint/Fähigkeit unten rechts, Tuscherahmen.
     const A = this.g;
-    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}${this.button("fullscreen", x("fullscreen"), "pause-btn fullscreen-btn nh-round nh-fs")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div>${!A.save.data.tutorialSeen && A.wave <= 2 && this.screen === "combat" ? `<aside class="onboarding nh-panel nh-guide"><strong>DEINE ERSTE NACHT</strong><p>${A.mobile ? "Links ziehen: laufen. Rechts: Sprint & Fähigkeit." : "WASD: laufen · LEER: Sprint · E: Fähigkeit."}<br>Angriffe zielen automatisch. Schrott & EP einsammeln.<br><b>ROT + ! = GEFAHR.</b> Seitlich ausweichen.<br>Schraubenknecht bleibt stehen; Ersatz kommt automatisch.</p>${this.button("dismissGuide", "Verstanden ✓", "nh-guidebtn")}</aside>` : ""}<div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
+    return `<div class="hud nh hud-${A.save.data.settings.uiTheme}" id="hud"><i class="nh-ink" aria-hidden="true"></i><div class="nh-corner nh-tl"><div class="nh-panel hp-block nh-hp"><div class="nh-r1"><i class="nsi nh-heart" style="--i:3"></i><b id="hp-text"></b><span id="level-text" class="nh-lvl"></span></div><div class="nh-bar nh-red"><i id="hp-bar"></i></div><div class="nh-r2"><span>ERFAHRUNG</span><span id="xp-text"></span></div><div class="nh-bar nh-cream"><i id="xp-bar"></i></div><b id="level-num" hidden></b><span id="supply-text" class="supply-hud" hidden></span></div>${this.nhSlots(A.weapons)}</div><div class="nh-tc wave-block"><span class="nh-night">${A.climb ? GA[A.climb - 1].name.toUpperCase() : IA[A.map].name.toUpperCase()}</span><div id="wave-text" class="nh-wave"></div><div id="time-text" class="nh-time"></div>${A.climb ? '<span id="climb-text" class="nh-climb"></span>' : ""}</div><div class="nh-tr hud-right"><div class="nh-panel currency nh-money"><i class="nsi" style="--i:1"></i><b id="money-text"></b><small>SCHROTT</small></div>${this.button("pause", '<i class="nh-pz">II</i><small>PAUSE</small>', "pause-btn nh-round")}</div><div class="boss-edge nh-edge" id="boss-edge" hidden aria-label="Richtung zum Boss"><i>➤</i><b>BOSS</b></div><div class="boss-panel nh-panel nh-boss" id="boss-panel" hidden><div class="nh-r1"><span id="boss-name"></span><small id="boss-phase"></small></div><div class="nh-bar nh-red"><i id="boss-hp"></i></div><span class="boss-pattern" id="boss-pattern"></span></div><div class="streak-panel nh-panel nh-streak" id="streak-panel" hidden><strong id="streak-count"></strong><span>ABSCHUSS-SERIE</span><i id="streak-bar"></i></div><div class="ability-dock nh-dock"><button data-action="dash" class="ability-button nh-ab" id="dash-button" aria-label="Ausweichsprint"><i class="cd-ring" aria-hidden="true"></i><i class="nsi" style="--i:2"></i><span id="dash-text">SPRINT</span><kbd>LEER</kbd></button><button data-action="ability" class="ability-button nh-ab" id="ability-button" aria-label="${CA[A.character].name}"><i class="cd-ring" aria-hidden="true"></i>${Fg(A.character)}<span id="ability-text">BEREIT</span><kbd>E</kbd></button></div><div class="combat-tip nh-tip" ${A.wave > 1 || !A.save.data.tutorialSeen ? "hidden" : ""}><kbd>WASD</kbd> Bewegen &nbsp; <kbd>LEER</kbd> Sprint<br><kbd>E</kbd> Fähigkeit &nbsp; <kbd>Q</kbd> Zielmodus<br>Elite: 5 / 10 / 15 · Boss: 20</div><div class="touch-hint nh-touch">LINKS ZIEHEN ZUM BEWEGEN</div></div>`;
   }
   acquisition() {
     const A = this.g.showcase;
@@ -13518,9 +13537,10 @@ class wC {
       eventLabel.hidden = !msg;
       if (eventLabel.textContent !== msg) eventLabel.textContent = msg;
     }
+    // Leistung: Text nur schreiben, wenn er sich geändert hat (kein unnötiges Layout pro Bild)
     const o = (Y, c) => {
       const R = document.getElementById(Y);
-      R && (R.textContent = c);
+      R && R.__t !== c && ((R.__t = c), (R.textContent = c));
     };
     E.weapons.forEach((Y, c) => {
       if (Y.id !== "turret") return;
@@ -13540,9 +13560,9 @@ class wC {
     const i = document.getElementById("hud");
     // Saft: --hp/--xp/--dash/--ult schreibt jetzt hudBars() jedes Bild
     i && i.classList.toggle("hp-low", E.player.hp / E.stats.hp < 0.3),
-      o("level-text", `STUFE ${E.level}`),
-      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed} EP`),
-      o("wave-text", `WELLE ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
+      o("level-text", `${L("LEVEL", "STUFE")} ${E.level}`),
+      o("xp-text", `${Math.floor(E.xp)} / ${E.xpNeed} ${L("XP", "EP")}`),
+      o("wave-text", `${L("WAVE", "WELLE")} ${String(E.wave).padStart(2, "0")} / ${E.endless ? "∞" : "20"}`),
       E.climb &&
         o(
           "climb-text",
@@ -13558,8 +13578,9 @@ class wC {
     }
     {
       // Game Feel: HUD reagiert auf Ereignisse
+      // Leistung: Animation ohne erzwungenes Layout (offsetWidth) neu starten – Klasse im nächsten Bild wieder setzen
       const bump = (el, cls) => {
-          el && (el.classList.remove(cls), void el.offsetWidth, el.classList.add(cls));
+          el && (el.classList.remove(cls), requestAnimationFrame(() => el.classList.add(cls)));
         },
         hud = document.getElementById("hud");
       if (A) this.feelMoney = this.displayMoney;
@@ -13594,17 +13615,17 @@ class wC {
       E.dashCharges > 0
         ? E.dashMax > 1
           ? E.dashCharges + " / " + E.dashMax
-          : "SPRINT"
+          : L("DASH", "SPRINT")
         : E.dashRecharge.toFixed(1) + " s",
     ),
-      o("ability-text", E.abilityCd > 0 ? Math.ceil(E.abilityCd) + " s" : "BEREIT"),
+      o("ability-text", E.abilityCd > 0 ? Math.ceil(E.abilityCd) + " s" : L("READY", "BEREIT")),
       t && t.classList.toggle("on-cooldown", E.dashCharges === 0),
       h && h.classList.toggle("on-cooldown", E.abilityCd > 0);
     const s = document.getElementById("streak-panel");
     s &&
       ((s.hidden = E.killStreak < 5),
       o("streak-count", String(E.killStreak).padStart(2, "0")),
-      (document.getElementById("streak-bar").style.width = (E.streakTime / 2.6) * 100 + "%"));
+      ((sb, w) => sb && sb.__w !== w && ((sb.__w = w), (sb.style.width = w + "%")))(document.getElementById("streak-bar"), Math.round((E.streakTime / 2.6) * 100)));
     this.slotSync(E.weapons, "");
     const U = E.enemies.objects.find((Y) => Y.active && Y.type >= 8),
       M = document.getElementById("boss-panel");
@@ -13621,8 +13642,9 @@ class wC {
               : U.bossMode === 4 ? "SPEZIALANGRIFF · PANZERUNG AKTIV" : "PANZERUNG · −25 % TREFFERSCHADEN",
         ),
         o("boss-phase", "PHASE " + Math.max(1, U.state) + " / 3 · " + ["", "AUFTAKT", "ESKALATION", "ÜBERLASTUNG"][Math.max(1, U.state)]);
-      const Y = document.getElementById("boss-hp");
-      Y && (Y.style.width = Math.max(0, (U.hp / U.maxHp) * 100) + "%");
+      const Y = document.getElementById("boss-hp"),
+        bw = Math.round(Math.max(0, (U.hp / U.maxHp) * 1e3)) / 10;
+      Y && Y.__w !== bw && ((Y.__w = bw), (Y.style.width = bw + "%"));
     }
     const r = document.getElementById("boss-edge");
     if (r && ((r.hidden = !0), U)) {
@@ -13630,16 +13652,19 @@ class wC {
         c = (U.x - Y.camX) * Y.scale * Y.cameraZoom,
         R = (U.y - Y.camY) * Y.scale * Y.cameraZoom;
       if (Math.abs(c) > innerWidth / 2 - 25 || Math.abs(R) > innerHeight / 2 - 25) {
+        const now = performance.now(),
+          bc = this._bossEdge && now - this._bossEdge.t < 500 && this._bossEdge.root === r ? this._bossEdge : null;
         const G = (q) =>
             Array.from(this.root.querySelectorAll(q))
               .filter((m) => !m.hidden)
               .map((m) => m.getBoundingClientRect())
               .filter((m) => m.width > 0 && m.height > 0),
-          n = Math.max(100, ...G(".nh-tl,.wave-block,.hud-right,#boss-panel").map((q) => q.bottom)) + 26,
-          D = Math.min(innerHeight - 40, ...G(".nh-dock,#dash-button,#ability-button").map((q) => q.top)) - 26,
+          n = bc ? bc.n : Math.max(100, ...G(".nh-tl,.wave-block,.hud-right,#boss-panel").map((q) => q.bottom)) + 26,
+          D = bc ? bc.D : Math.min(innerHeight - 40, ...G(".nh-dock,#dash-button,#ability-button").map((q) => q.top)) - 26,
           k = innerWidth / 2,
           l = (n + D) / 2,
           w = Math.min((k - 28) / Math.max(1, Math.abs(c)), (D - n) / 2 / Math.max(1, Math.abs(R)));
+        bc || (this._bossEdge = { t: now, n, D, root: r }),
         (r.hidden = D <= n + 24),
           (r.style.left = k + c * w + "px"),
           (r.style.top = l + R * w + "px"),
@@ -13864,42 +13889,6 @@ class wC {
       requestAnimationFrame(step);
     } else m && (m.textContent = String(to));
     this.wsWas = "shop";
-  }
-  pause() {
-    return `<div class="modal-wrap pause-wrap"><div class="modal narrow panel pause-modal"><div class="eyebrow">ATME KURZ DURCH</div><h2>Die Nacht pausiert.</h2><p class="sub">Welle ${this.g.wave} · Stufe ${this.g.level}</p><div class="menu-buttons">${this.button("resume", "Weiterkämpfen", "primary")}${this.button("settings", "Einstellungen")}${this.button("help", "Steuerung & Regeln")}${this.button("abandon", "Run beenden", "danger")}</div><p class="notice">${this.g.coop ? "Gemeinsamer Lauf: diese Sitzung. P1 WASD / LEER / E · P2 Pfeile oder IJKL / O / U. Zum Beleben 3 Sekunden beim Partner bleiben." : "Wellenbeginn automatisch gesichert. Nach Neuladen im Hauptmenü fortsetzen; Fortschritt seit Wellenbeginn entfällt."} ESC / Controller B setzt fort.</p></div></div>`;
-  }
-  settings() {
-    const A = this.g.save.data.settings,
-      pct = (k) => Math.round(Number(A[k]) * 100),
-      slider = (k, l, h = "", o = 0, i = 100) => `<label class="setting set-row"><span class="set-l">${l}${h ? `<small>${h}</small>` : ""}</span><input data-setting="${k}" type="range" min="${o}" max="${i}" step="5" value="${pct(k)}" aria-label="${l}"><output>${pct(k)} %</output></label>`,
-      toggle = (k, l, h = "") => `<label class="setting set-row set-toggle"><span class="set-l">${l}${h ? `<small>${h}</small>` : ""}</span><input data-setting="${k}" type="checkbox" role="switch" ${A[k] ? "checked" : ""} aria-label="${l}"><span class="set-sw" aria-hidden="true"></span></label>`,
-      group = (id, n, title, body) => `<section class="set-group" id="set-${id}" aria-labelledby="set-${id}-h"><h3 id="set-${id}-h"><small>${n}</small>${title}</h3>${body}</section>`;
-    return `<section class="screen dim settings-screen set-v2">${this.header("Einstellungen", "Allgemein")}<div class="settings panel set-grid"><div class="set-col">${group(
-      "klang",
-      "01",
-      "Klang",
-      slider("master", "Gesamtlautstärke") + slider("sfx", "Effekte") + slider("music", "Musik") + slider("uiVolume", "Menütöne", "Klicks und Hinweise") + toggle("muteUnfocused", "Im Hintergrund stumm", "Wenn das Spiel nicht im Vordergrund ist") + `<div class="set-row set-act"><span class="set-l">Klangprobe</span>${this.button("soundtest", "♪ Sammelton", "secondary compact")}</div>`,
-    )}${group(
-      "hilfen",
-      "04",
-      "Spielhilfen",
-      toggle("numbers", "Schadenszahlen") + toggle("manual", "Manuelles Zielen", "Maus oder rechter Stick · Q / Controller Y schaltet um") + toggle("dangerContrast", "Gefahren deutlich", "Hoher Kontrast & Muster bei Gegnerangriffen"),
-    )}</div><div class="set-col">${group(
-      "bild",
-      "02",
-      "Bild & Kamera",
-      slider("cameraZoom", "Kamera-Zoom", "60 % Übersicht · 75 % Standard · 120 % näher", 60, 120) + `<div class="set-row set-seg set-ui"><span class="set-l">UI-Größe<small>Auto passt alles ins Fenster · über 100 % wächst nur das Kampf-HUD (TV/Sofa), Menüs bleiben fenstergroß</small></span><div class="row">${["auto", 0.8, 0.9, 1, 1.1, 1.25, 1.5].map((v) => this.button("uiScale", v === "auto" ? "Auto" : Math.round(v * 100) + " %", "secondary compact " + (A.uiScale === v || (v === "auto" && typeof A.uiScale != "number") ? "selected" : ""), String(v))).join("")}</div></div><div class="set-row set-seg set-ui set-rand"><span class="set-l">Bildrand (TV-Overscan)<small>Schneidet dein Fernseher den Rand ab? Dann Rand vergrößern</small></span><div class="row">${[0, 0.02, 0.04, 0.06, 0.08, 0.1].map((v) => this.button("overscan", v ? Math.round(v * 100) + " %" : "Aus", "secondary compact " + (Math.abs((Number(A.overscan) || 0) - v) < 0.005 ? "selected" : ""), String(v))).join("")}</div></div><div class="quality-setting set-row set-seg"><span class="set-l">Darstellungsqualität<small>Leistung hilft auf älteren Geräten</small></span><div class="row">${["auto", "high", "low"].map((B, E) => this.button("quality", ["Auto", "Hoch", "Leistung"][E], "secondary compact " + (A.quality === B ? "selected" : ""), B)).join("")}</div></div>`,
-    )}${group(
-      "effekte",
-      "03",
-      "Effekte",
-      slider("shake", "Bildschirmerschütterung") + slider("flashes", "Trefferblitze") + slider("particles", "Partikel") + toggle("reducedMotion", "Reduzierte Bewegung", "Weniger Wackeln, Blitze und Partikel"),
-    )}</div>${group(
-      "stand",
-      "05",
-      "Spielstand",
-      `<p class="set-note">Wird automatisch lokal gesichert. Fortsetzen startet am letzten Wellenbeginn. Import ersetzt den Fortschritt und geht nur im Hauptmenü.</p><div class="row save-actions">${this.button("exportSave", "Sicherung exportieren", "secondary compact")}${this.button("importSave", "Sicherung importieren", "secondary compact", "", this.returnScreen !== "home")}${this.button("showGuide", "Kurzanleitung", "secondary compact")}</div>${this.importError ? `<p class="notice danger-text" role="alert">${this.importError}</p>` : ""}${this.importCandidate ? `<div class="import-preview panel" role="alert"><b>Sicherung wirklich übernehmen?</b><p>${this.importCandidate.points} Talentpunkte · ${this.importCandidate.history.length} gespeicherte Runs. Der bisherige Spielstand wird ersetzt.</p><div class="row">${this.button("confirmImport", "Übernehmen", "danger compact")}${this.button("cancelImport", "Abbrechen", "secondary compact")}</div></div>` : ""}`,
-    )}<p class="set-foot">Alles wird sofort gespeichert. Gegner-Warnungen bleiben immer sichtbar, kein großflächiges Flackern.</p></div></section>`;
   }
   setting(A) {
     const g = A.dataset.setting;
@@ -14310,47 +14299,11 @@ class wC {
     const A = document.getElementById("tree-world");
     A && (A.style.transform = `translate(${this.treeX}px,${this.treeY}px) scale(${this.treeZoom})`);
   }
-  collection() {
-    return `<section class="screen dim">${this.header("Sammlung", "Dein Arsenal & deine Gegner", `<span class="pill">${this.g.save.data.seen.filter((A) => _.some((g) => g.id === A) || j.some((g) => g.id === A)).length} ENTDECKT</span>`)}<div class="collection-tabs">${[
-      ["heroes", "Helden"],
-      ["weapons", "Waffen"],
-      ["items", "Gegenstände"],
-      ["enemies", "Gegner"],
-      ["rules", "Effektregeln"],
-    ]
-      .map(([A, g]) => this.button("tab", g, "secondary compact " + (this.tab === A ? "selected" : ""), A))
-      .join(
-        "",
-      )}</div>${this.tab === "rules" ? `<div class="panel rules"><h3>Klare Regeln. Keine Endlosschleifen.</h3><p style="margin-top:17px;color:#b5c0d3">${Lo}</p><div class="separator"></div><h3>Steuerung</h3><p style="margin-top:12px;color:#b5c0d3">WASD oder Pfeile: bewegen · Leertaste: Sprint · E: Fähigkeit · Q: Auto/Manuell · Maus: zielen · ESC: Pause · Enter: Auswahl.<br>Controller: linker Stick bewegen, rechter Stick zielen, Y Zielmodus, Start Pause, A/RB Sprint, X Fähigkeit, A wählen, B zurück, D-Pad oder Stick Menüs. Regler mit Links/Rechts ändern.<br>F3: Diagnose · F4: 400 Testgegner · F6: Testschutz. Diagnose-Tests zählen nicht als regulärer Balance-Nachweis.</p><div class="separator"></div><p class="small muted">Stufe 11: 6 frei spielbare Charaktere, 17 Waffen, 26 Gegenstände, 4 Arenen und 4 Bosse mit je 4 Angriffsmustern. Doppelte Käufe werten vorhandene Waffen automatisch auf. Seltene Waffenkapseln von Eliten (höchstens alle 4 Wellen) werten dein Arsenal im Kampf auf. Giftinfektionen: höchstens 2 Generationen, 2 Nachbarn pro Tod; maximal 3 Giftstapel. Motten: maximal 6. Frost: erneuert 2 Sek. Verlangsamung. Sprint: 0,24 Sek. unverwundbar; Aufladung 2,2 Sek. Die Charakterfähigkeit skaliert mit Fähigkeitskraft. Auf dem Handy: links ziehen, rechts Sprint/Fähigkeit antippen. Web-App unter HTTPS installierbar; Einzeldatei funktioniert ohne Server.</p></div>` : `<div class="collection-grid ${this.tab === "weapons" ? "weapons-grid" : this.tab === "enemies" ? "enemies-grid" : ""}">${this.tab === "heroes" ? J.map((A, g) => `<article class="collection-card panel hero-collection"><img class="portrait" src="${d.thumb("hero" + g)}" alt="${A.name}"><h3>${A.name}</h3><div class="tag">FREI SPIELBAR · ${A.title}</div><p>${A.desc}</p><p>${A.perk}</p><p><b>Startwaffe:</b> ${j.find((B) => B.id === A.weapon).name}</p><details class="weapon-details"><summary>${CA[g].name} · ${CA[g].cooldown} Sek.</summary><p>${CA[g].desc}</p></details></article>`).join("") : this.tab === "weapons" ? j.map((A) => `<article class="collection-card panel">${x(A.id, A.color)}<h3>${A.name}</h3><details class="weapon-details"><summary>Wirkung & Details</summary><p>${A.desc}</p><div class="tag">${A.tag.toUpperCase()} · ${this.g.save.data.seen.includes(A.id) ? "ENTDECKT" : "NOCH NICHT GEKAUFT"}</div></details></article>`).join("") : this.tab === "items" ? _.map((A) => `<article class="collection-card panel">${cg(A.id, A.color)}<h3>${A.name}</h3><p>${A.desc}</p><p style="margin-top:9px;color:#b5c0d3">${A.benefits}</p><div class="tag">${this.g.save.data.seen.includes(A.id) ? "ENTDECKT" : "NOCH NICHT GEKAUFT"} · STAPELBAR</div></article>`).join("") : z.map((A, g) => `<article class="collection-card panel ${g >= 8 ? "boss-card" : g === 7 ? "elite-card" : ""}"><span class="icon enemy-icon"><img src="${d.thumb("mob" + g)}" alt="" draggable="false"></span><h3>${A.name}</h3><details class="weapon-details"><summary>Verhalten & Details</summary><p>${["Verfolgt dich direkt. Klein, schnell und selten allein.", "Langsam und zäh. Warnt deutlich vor einem schweren Rundschlag.", "Zeigt seine Sturmrichtung. Weiche seitlich aus.", "Hält Abstand. Sichtbare Projektile und Ziellinie.", "Beschleunigt Nachbarn in einem Radius von 180.", "Zerfällt beim Tod in zwei kleine Verfolger.", "Platziert verzögert aktive Gefahrenzonen an deiner Position.", "Fünf Modifikatoren: Sturm, Artillerie, Regeneration, Eisenhaut oder Phasensprung.", "Welle 20. Drei Phasen bei 68 % und 35 % Leben. Bodenbruch, Salvenringe, Ansturm und Verstärkung.", "Pumpwerk: Laserfächer, Bodenbruch, Salvenringe und Ansturm.", "Mondkathedrale: Verstärkung, Salvenringe, Laserfächer und Bodenbruch.", "Kupfersternwarte: Ansturm, Salvenringe, Bodenbruch und Laserfächer."][g]}</p><div class="tag">${A.hp} BASIS-LP · ${g >= 8 ? "ENDGEGNER" : "SKALIERT PRO WELLE"}</div></details></article>`).join("") + $.map((A, g) => `<article class="collection-card panel foe-card"><span class="icon enemy-icon"><img src="${Bg["foe-idle-" + g]}" alt="" draggable="false"></span><h3>${A.name}</h3><details class="weapon-details"><summary>Verhalten & Details</summary><p>${A.desc}</p><div class="tag">${A.hp} BASIS-LP · AB WELLE ${A.unlock}${A.fly ? " · FLIEGT" : ""}</div></details></article>`).join("")}</div>`}</section>`;
-  }
-  challenges() {
-    const A = [
-      ["hundred", "Kohlrabenschwarz", "Besiege 100 Gegner in einem Run.", "✦"],
-      ["six", "Gut behangen", "Beende einen Run mit sechs Waffen.", "⚒"],
-      ["risk", "Schlechte Ideen", "Wähle alle drei Risikoangebote in einem Run.", "ϟ"],
-      ["crown", "Feierabend für den König", "Besiege einen Endgegner in Welle 20.", "♛"],
-    ];
-    return `<section class="screen dim">${this.header("Für Ruhm. Und Altmetall.", "Herausforderungen")}<p class="sub">Jede abgeschlossene Herausforderung vergibt einmalig 2 Talentpunkte. Auswertung am Ende eines Runs.</p><div class="challenges">${A.map(
-      ([g, B, E, o]) => {
-        const i = this.g.save.data.challenges.includes(g);
-        return `<article class="challenge panel ${i ? "" : "locked"}"><div class="badge">${o}</div><div><div class="eyebrow" style="font-size:9px;margin-bottom:8px">${i ? "ABGESCHLOSSEN" : "NOCH OFFEN"} · ✦ 2 PUNKTE</div><h3>${B}</h3><p>${E}</p></div></article>`;
-      },
-    ).join("")}</div></section>`;
-  }
-  stats() {
-    const A = this.g.save.data;
-    return `<section class="screen dim">${this.header("Jede Nacht hinterlässt Spuren.", "Statistiken")}<div class="summary-stats"><div><b>${A.history.length}</b><span>GESPEICHERTE RUNS</span></div><div><b>${A.bestWave}</b><span>BESTE WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${A.history.filter((g) => g.won).length}</b><span>SIEGE / LETZTE 20 RUNS</span></div></div>${this.difficultyRecords()}<div class="panel" style="overflow:auto;touch-action:pan-x pan-y"><table class="history-table"><thead><tr><th>DATUM · BERLIN</th><th>CHARAKTER</th><th>SCHWIERIGKEIT</th><th>ERGEBNIS</th><th>ZEIT</th><th>GEGNER</th><th>SCHADEN</th></tr></thead><tbody>${A.history.map((g) => `<tr><td data-label="DATUM">${new Date(g.date).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td data-label="CHARAKTER">${g.character}</td><td data-label="SCHWIERIGKEIT">${g.difficulty === void 0 ? "Archiv · vor Herausforderungsupdate" : gA[g.difficulty]?.name || "Archiv"}<small class="history-map">${g.map || ""}</small></td><td style="color:${g.won ? "#efe6d2" : "#e0907a"}" data-label="ERGEBNIS">${g.won ? "Sieg" : "Welle " + g.wave}</td><td data-label="ZEIT">${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, "0")}</td><td data-label="GEGNER">${g.kills}</td><td data-label="SCHADEN">${g.damage.toLocaleString("de-DE")}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Deine Geschichte beginnt mit dem ersten Run.</td></tr>'}</tbody></table></div><p class="notice">Es werden die letzten 20 abgeschlossenen Runs gespeichert. Aktive Runs können nach Neuladen ab dem letzten Wellenbeginn fortgesetzt werden. Zwischenfortschritt dieser Welle entfällt.</p></section>`;
-  }
   risk() {
     return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">EINE ENTSCHEIDUNG IM DUNKELN</div><h2>Wie viel Nacht verträgst du?</h2><p class="sub">Deine Wahl gilt für die nächste Welle. Keine Eile.</p><div class="cards two"><button class="card" data-action="risk" data-id="yes"><span class="card-icon" style="color:#f0bd87">ϟ</span><h3>Das knirscht so schön.</h3><p class="small muted">35 % mehr Gegner erscheinen.<br>Überleben bringt ${(40 * this.g.rules.economy).toLocaleString("de-DE")} zusätzlichen Schrott.</p><div class="delta gold" style="margin-top:20px">Risiko → ▱ ${(40 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">HERAUSFORDERUNG ANNEHMEN ↗</span></button><button class="card" data-action="risk" data-id="no"><span class="card-icon">♥</span><h3>Erst mal durchatmen.</h3><p class="small muted">${(50 * this.g.rules.healing).toLocaleString("de-DE")} % des maximalen Lebens heilen.<br>${(10 * this.g.rules.economy).toLocaleString("de-DE")} Schrott sofort mitnehmen.</p><div class="delta" style="margin-top:20px">Sicher → Heilung + ▱ ${(10 * this.g.rules.economy).toLocaleString("de-DE")}</div><span class="choose">SICHEREN VORTEIL WÄHLEN ↗</span></button></div></div></div>`;
   }
   mutation() {
     return `<div class="modal-wrap"><div class="modal"><div class="eyebrow">WAFFENMUTATION / QUALITÄT III+</div><h2>Altmetall. Neue Natur.</h2><p class="sub">Deine Waffe verändert ihren Spielstil. Wähle ohne Zeitdruck.</p><div class="cards two">${this.g.mutationOptions.map((A) => `<button class="card mutation-card" data-action="mutate" data-id="${A}">${x(this.g.mutationWeapon.id)}<span class="rarity-label">MUTATION / EINZIGARTIG</span><h3>${A}</h3><p class="small muted">${dg[this.g.mutationWeapon.id].find((g) => g.name === A).desc}</p><span class="choose">MUTATION ERWECKEN ↗</span></button>`).join("")}</div>${this.button("cancelMutation", "Noch nicht entscheiden", "textbtn")}</div></div>`;
-  }
-  end() {
-    const A = this.g,
-      g = this.screen === "victory";
-    return `<div class="modal-wrap end-wrap"><div class="modal end-modal ${g ? "end-won" : "end-lost"}" style="max-width:900px"><div class="eyebrow">${g ? "DER MORGEN GEHÖRT DIR" : "DIE NACHT HAT NOCH HUNGER"}</div><h2 style="font-size:48px">${g ? "Krone geklaut." : "Knapp daneben."}</h2><p class="sub">${g ? z[IA[A.map].boss].name + " ist Geschichte. Dein Build noch lange nicht." : "Dein nächster Run beginnt nicht bei null. Nur bei Welle 1."}</p><div class="summary-stats"><div><b>${A.wave}</b><span>WELLE</span></div><div><b>${A.kills}</b><span>GEGNER BESIEGT</span></div><div><b>${Math.floor(A.runTime / 60)}:${String(Math.floor(A.runTime % 60)).padStart(2, "0")}</b><span>KAMPFZEIT</span></div><div><b>+${A.testRun ? 0 : 2 + Math.floor(A.wave / 4) + (g ? 5 : 0)}</b><span>TALENTPUNKTE</span></div></div><p class="difficulty-result" style="color:${A.rules.color}">${A.rules.name} · ${A.climb ? GA[A.climb - 1].name + " · " + A.climbState.def.unit + " " + A.climbState.metres + " m" : IA[A.map].name}${g && !A.testRun ? " · Für diesen Helden gemeistert" : ""}</p><div class="run-extra-stats"><span>BESTE SERIE <b>${A.maxKillStreak}</b></span><span>SCHADEN <b>${Math.floor(A.runDamage).toLocaleString("de-DE")}</b></span></div><p class="end-build">DEIN BUILD<br><span style="color:#eadbb8">${A.weapons.map((B) => B.mutation || j.find((E) => E.id === B.id).name + " " + ["", "I", "II", "III", "IV"][B.tier]).join(" · ")}</span></p><div class="row" style="justify-content:center;flex-wrap:wrap">${this.button("restart", "Noch eine Nacht →", "primary")}${this.button("home", "Hauptmenü", "secondary")}${g ? this.button("endless", "Endlos weitermachen", "secondary") : ""}${this.button("talents", "✦ " + A.save.data.points + " Punkte ausgeben", "secondary")}${this.button("home", "Hauptmenü", "textbtn")}</div><p class="notice">${A.testRun ? "Testlauf: kein Fortschritt gespeichert." : "Fortschritt gespeichert · Herausforderungen können zusätzliche Punkte bringen."}</p></div></div>`;
   }
   back() {
     if (
@@ -14443,16 +14396,6 @@ class wC {
       case "overscan":
         (E.save.data.settings.overscan = V(Number(g) || 0, 0, 0.1)), E.save.write(), this.nsFit(), this.render();
         break;
-      case "fullscreen": {
-        document.fullscreenElement
-          ? document.exitFullscreen?.()
-          : document.documentElement.requestFullscreen
-            ? document.documentElement
-                .requestFullscreen()
-                .catch(() => this.toast("Vollbild wird von diesem Browser nicht erlaubt."))
-            : this.toast("Für Vollbild: im Browser zum Home-Bildschirm hinzufügen.");
-        break;
-      }
       case "home":
         (this.charMode = "full"),
           (E.phase = "menu"),
@@ -14552,9 +14495,6 @@ class wC {
         break;
       case "settings":
         (this.returnScreen = this.screen), (this.screen = "settings"), this.render();
-        break;
-      case "quit":
-        (this.screen = "quit"), this.render();
         break;
       case "soundtest":
         E.audio.sound("pickup", 1.5);
@@ -14814,6 +14754,7 @@ class wC {
       this.g.audio.sound("hover"));
   }
 }
+/*@@FLOW@@*/
 await Zo();
 // Yield between small batches so the loading screen stays responsive.
 for (let type = 0; type < 12; type++) {
@@ -14825,7 +14766,10 @@ for (let type = 0; type < 12; type++) {
   await new Promise(requestAnimationFrame);
 }
 tE();
-const eA = new JA(),
+await PLAT_READY;
+const eA = new JA();
+setLang(eA.data.settings.lang), I18N.watch();
+const
   T = new To(() => eA.data.settings),
   K = new mi(eA, T),
   OA = new FC(document.getElementById("game"), K),
@@ -14970,7 +14914,7 @@ sg.innerHTML =
 document.body.append(sg);
 const eg = Array.from(sg.querySelectorAll(".virtual-joystick")),
   OB = eg.map((e) => e.querySelector("i"));
-matchMedia("(pointer:coarse)").matches &&
+PLAT.isTouch() &&
   ((eA.data.settings.manual = !1), document.body.classList.add("touch-device"));
 const Jg = (e = 0) => {
   const A = qA[e];
@@ -15024,10 +14968,11 @@ for (const e of ["pointerup", "pointercancel"])
 window.addEventListener("blur", () => qA.forEach((e, A) => Jg(A)));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 let jg;
+// Kein Manifest/Service Worker im iframe (CrazyGames) oder mit aktivem SDK
 if (
-  location.protocol === "https:" ||
-  location.hostname === "localhost" ||
-  location.hostname === "127.0.0.1"
+  !PLAT.inFrame &&
+  !PLAT.sdk &&
+  (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
 ) {
   const e = document.createElement("link");
   (e.rel = "manifest"), (e.href = "./manifest.webmanifest"), document.head.append(e);
@@ -15050,10 +14995,15 @@ const nA = {
     (this.frames = []), (this.updates = []), (this.renders = []);
   },
 };
+// Festes Update-Intervall: Spiellogik immer in 1/60-s-Schritten (gleiches Tempo bei 60, 144 oder 240 Hz).
+// Gezeichnet wird nur, wenn sich etwas bewegt hat – auf 144-Hz-Bildschirmen spart das über die Hälfte der Zeichenarbeit.
+const STEP = 1 / 60;
+let stepAcc = 0;
 function HB(e) {
   const A = (e - rB) / 1e3;
   rB = e;
-  const g = V(A, 0.001, 0.04);
+  stepAcc += V(A, 0, 0.1);
+  let steps = 0;
   {
     const a = ["KeyD", "ArrowRight"],
       t = ["KeyA", "ArrowLeft"],
@@ -15083,15 +15033,22 @@ function HB(e) {
     T.setMusic(o ? "combat" : "hub"),
     o && (K.wave >= 16 || K.bossSpawned) && T.loadBank("boss");
   const i = performance.now();
-  K.update(g);
+  // 2 ms Toleranz: bei 59,9/60,1 Hz trotzdem genau ein Schritt pro Bild (kein Ruckeln durch 0/2-Wechsel)
+  for (; stepAcc >= STEP - 0.002 && steps < 3; steps++) K.update(STEP), (stepAcc -= STEP);
+  // nach langen Aussetzern nicht „nachholen“ (keine Todesspirale)
+  steps === 3 && (stepAcc = Math.min(stepAcc, STEP));
   const I = performance.now();
-  OA.render(g), O.updateHUD();
-  const C = performance.now();
-  nA.frames.push(A * 1e3),
-    nA.updates.push(I - i),
-    nA.renders.push(C - I),
-    nA.frames.length > 1200 && (nA.frames.shift(), nA.updates.shift(), nA.renders.shift()),
-    requestAnimationFrame(HB);
+  if (steps > 0) {
+    const dt = steps * STEP;
+    OA.render(dt), O.updateHUD();
+    const C = performance.now();
+    nA.frames.push((e - (nA.lastDraw ?? e - dt * 1e3)) || dt * 1e3), (nA.lastDraw = e), nA.updates.push(I - i), nA.renders.push(C - I);
+    // Messwerte ohne teures shift() pro Bild kürzen
+    nA.frames.length > 2400 && (nA.frames.splice(0, 1200), nA.updates.splice(0, 1200), nA.renders.splice(0, 1200));
+  }
+  // CrazyGames: Spielphase melden (nur echtes Spielen, nicht Menüs/Pause/Werkstatt)
+  PLAT.setPlaying(K.phase === "combat" && O.screen === "combat" && document.visibilityState === "visible");
+  requestAnimationFrame(HB);
 }
 requestAnimationFrame(HB);
 Object.assign(window, {
@@ -15119,7 +15076,7 @@ Object.assign(window, {
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const b = document.getElementById("boot");
-    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600));
+    b && (b.classList.add("out"), setTimeout(() => b.remove(), 600)), PLAT.loadingStop();
   }),
 );
 // Game Feel: großer Moment als Einblendung über allem (überlebt UI-Neuaufbau)
