@@ -1152,3 +1152,6 @@ body #ui:not(#_):not(#__):not(#k1) .nh .wave-block.feel-urgent { box-shadow: 0 0
 body #ui:not(#_):not(#__):not(#k1) .shop-screen.nw .nw-odds { width: max-content !important; max-width: 340px !important; padding: 5px 9px !important; border-radius: 3px !important; background: rgba(18, 16, 14, 0.82) !important; color: #d8cfbf !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4) !important; }
 body #ui:not(#_):not(#__):not(#k1) .shop-screen.nw .nw-help { padding: 5px 8px !important; border-radius: 3px !important; background: rgba(18, 16, 14, 0.82) !important; color: #e6dccb !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4) !important; }
 body #ui:not(#_):not(#__):not(#k1) .shop-screen.nw :is(.nw-title, .nw-sub, .nw-tagline) { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75) !important; }
+
+/* t23u: auf dem Handy quer blieb „WELLE n · ÜBERSTANDEN“ in 292 px Breite und brach um, die zweite Zeile lag hinter den Karten */
+body[data-ns="flat"] #ui:not(#_):not(#__) .nw.nwa .nw-tagline { width: auto !important; max-width: none !important; white-space: nowrap !important; }
