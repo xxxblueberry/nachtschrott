@@ -1,6 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#201e1a"><title>Scrap Buddies · Arena Roguelite</title><link rel="icon" href="assets/img/a0-d3399e5d.png"><style>#boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#1d2024,#0b0c0e 70%);color:#fff;font:700 15px/1.4 system-ui,sans-serif;transition:opacity .5s}#boot.out{opacity:0;pointer-events:none}#boot b{display:block;font-size:clamp(34px,7vw,64px);letter-spacing:.04em;font-weight:900;margin-bottom:22px;text-align:center;text-shadow:0 0 30px #ff7a1a66}#boot i{display:block;width:min(260px,60vw);height:4px;margin:0 auto;background:#ffffff14;overflow:hidden}#boot i:after{content:"";display:block;height:100%;width:40%;background:#ff7a1a;box-shadow:0 0 12px #ff7a1a;animation:bootbar 1.1s ease-in-out infinite}#boot span{display:block;margin-top:14px;text-align:center;color:#ff7a1a;font-size:12px;letter-spacing:.3em}@keyframes bootbar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}</style><div id="boot" aria-live="polite"><div><b>SCRAP BUDDIES</b><i></i><span>LOADING …</span></div></div>  <script type="module" crossorigin>// ===== t118u: Dev-Menü (nur PC, F1 oder ^/`) – Optik-Regler mit Live-Vorschau, gespeichert in localStorage =====
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#201e1a"><title>Scrap Buddies · Arena Roguelite</title><link rel="icon" href="assets/img/a0-d3399e5d.png"><style>#boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#1d2024,#0b0c0e 70%);color:#fff;font:700 15px/1.4 system-ui,sans-serif;transition:opacity .5s}#boot.out{opacity:0;pointer-events:none}#boot b{display:block;font-size:clamp(34px,7vw,64px);letter-spacing:.04em;font-weight:900;margin-bottom:22px;text-align:center;text-shadow:0 0 30px #ff7a1a66}#boot i{display:block;width:min(260px,60vw);height:4px;margin:0 auto;background:#ffffff14;overflow:hidden}#boot i:after{content:"";display:block;height:100%;width:40%;background:#ff7a1a;box-shadow:0 0 12px #ff7a1a;animation:bootbar 1.1s ease-in-out infinite}#boot span{display:block;margin-top:14px;text-align:center;color:#ff7a1a;font-size:12px;letter-spacing:.3em}@keyframes bootbar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}</style><div id="boot" aria-live="polite"><div><b>SCRAP BUDDIES</b><i></i><span>LOADING …</span></div></div>  <script type="module" crossorigin>// ===== Feste Optik-/Balance-Werte (früher per Dev-Menü einstellbar; Menü für den Release entfernt) =====
 const NS_SAVE = "nachtschrott-v1";
-const NS_DEV = "nachtschrott-dev-v1";
 // ===== CrazyGames-SDK v3 + Speicher-Adapter =====
 // Läuft das Spiel in einem iframe (z. B. auf CrazyGames) oder mit ?cg=1, wird das SDK geladen.
 // Speichern über SDK.data (gleiche API wie localStorage), sonst localStorage. Ohne SDK läuft alles wie bisher.
@@ -62,6 +61,16 @@ const PLAT = {
       try {
         this.device = S.user?.systemInfo?.device?.type || "";
       } catch {}
+      // CrazyGames-Stummschaltung (muteAudio) hat Vorrang vor den Lautstärken im Spiel
+      try {
+        this.muted = !!S.game?.settings?.muteAudio;
+        S.game?.addSettingsChangeListener?.((st) => {
+          this.muted = !!st?.muteAudio;
+          try {
+            globalThis.nachtschrott?.game?.audio?.update?.();
+          } catch {}
+        });
+      } catch {}
       const D = S.data;
       if (D && typeof D.getItem == "function") {
         this.store = {
@@ -87,6 +96,7 @@ const PLAT = {
     if (this.device === "desktop") return !1;
     return typeof matchMedia == "function" && matchMedia("(pointer:coarse)").matches;
   },
+  muted: !1,
   playing: !1,
   setPlaying(on) {
     if (on === this.playing) return;
@@ -102,9 +112,7 @@ const PLAT = {
   },
 };
 const PLAT_READY = PLAT.init();
-const DEV_KEY = NS_DEV,
-  DEV_PCT = (v) => Math.round(v * 100) + " %",
-  DEV_SCHEMA = [
+const DEV_SCHEMA = [
     { id: "menuFx", name: "Partikel · Hauptmenü", hint: "Glut und Staub im Lichtkegel des Menüs", items: [
       { k: "typ", label: "Art", opts: [["glut-staub", "Glut + Staub"], ["glut", "Nur Glut"], ["staub", "Nur Staub"], ["asche", "Asche"], ["aus", "Aus"]], def: "glut-staub" },
       { k: "menge", label: "Menge", min: 0, max: 3, def: 0.45 },
@@ -198,37 +206,13 @@ function devDefaults() {
   }
   return o;
 }
-function devSanitize(src) {
-  const o = devDefaults(),
-    s = src && typeof src == "object" ? src : {};
-  for (const g of DEV_SCHEMA)
-    for (const it of g.items) {
-      const x = s[g.id]?.[it.k];
-      if (it.opts) it.opts.some(([v]) => v === x) && (o[g.id][it.k] = x);
-      else typeof x == "number" && Number.isFinite(x) && (o[g.id][it.k] = Math.min(it.max, Math.max(it.min, x)));
-    }
-  return o;
-}
+// Immer die Standardwerte: keine gespeicherten oder von außen änderbaren Werte mehr.
+DEV.v = devDefaults();
+for (const g in DEV.v) Object.freeze(DEV.v[g]);
+Object.freeze(DEV.v), Object.freeze(DEV);
 try {
-  // t126u: Rand-Texturen + Vignette standardmäßig nur noch 10 %. Alte Speicherstände mit dem alten Standard (1) übernehmen den neuen.
-  const raw = JSON.parse(localStorage.getItem(DEV_KEY) || "{}");
-  raw && !(raw._v >= 2) && (raw.noir?.tinte === 1 && delete raw.noir.tinte, raw.bild?.vignette === 1 && delete raw.bild.vignette);
-  // t129u: Hauptmenü ruhiger – alte Partikel-/Flacker-Standardwerte (1) übernehmen die neuen.
-  raw && !(raw._v >= 3) && (["menge", "groesse", "deckkraft", "tempo", "drift"].forEach((k) => raw.menuFx?.[k] === 1 && delete raw.menuFx[k]), raw.licht?.flackern === 1 && delete raw.licht.flackern);
-  // t156: Hit-Stop-Zeitlupe 0.05 (fast Standbild) wirkte als Ruckeln – alter Standard übernimmt den neuen (0.3).
-  raw && !(raw._v >= 4) && raw.saft?.stopzeit === 0.05 && delete raw.saft.stopzeit;
-  if (raw && !(raw._v >= 5)) {
-    if (raw.balance?.elitelp === 2.75) delete raw.balance.elitelp;
-    if (raw.balance?.bosslp === 3) delete raw.balance.bosslp;
-  }
-  if (raw && !(raw._v >= 6)) {
-    if (raw.balance?.elitelp === 1.5) delete raw.balance.elitelp;
-    if (raw.balance?.bosslp === 1.4) delete raw.balance.bosslp;
-  }
-  DEV.v = devSanitize(raw);
-} catch {
-  DEV.v = devDefaults();
-}
+  localStorage.removeItem("nachtschrott-dev-v1"); // alte Dev-Menü-Werte aufräumen
+} catch {}
 function DV(g, k) {
   return DEV.v[g]?.[k];
 }
@@ -309,163 +293,11 @@ function devAnimRate() {
   if (r !== 1) (devAnimTimer = setInterval(() => set(r), 120)), set(r);
   else set(1);
 }
-function devSave() {
-  try {
-    localStorage.setItem(DEV_KEY, JSON.stringify({ ...DEV.v, _v: 6 }));
-  } catch {}
-}
-function devIsPC() {
-  if (typeof matchMedia != "function") return !1;
-  const touchOnly = PLAT.isTouch();
-  return !touchOnly && !globalThis.nachtschrott?.game?.mobile && innerWidth >= 900;
-}
-function devFmt(it, x) {
-  if (it.fmt === "temp") return x < 0.47 ? "kalt " + Math.round((0.5 - x) * 200) : x > 0.53 ? "warm " + Math.round((x - 0.5) * 200) : "neutral";
-  return DEV_PCT(x);
-}
-const devOpen = new Set(["menuFx"]);
-function devPanelHTML() {
-  const g = DEV_SCHEMA.map((G) => {
-    const rows = G.items
-      .map((it) => {
-        const val = DEV.v[G.id][it.k],
-          id = `dev-${G.id}-${it.k}`,
-          changed = val !== it.def ? " dev-changed" : "";
-        if (it.opts)
-          return `<div class="dev-row dev-choice${changed}"><span class="dev-l">${it.label}</span><div class="dev-seg" role="radiogroup" aria-label="${it.label}">${it.opts.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === val}" class="${v === val ? "on" : ""}" data-dev-g="${G.id}" data-dev-k="${it.k}" data-dev-v="${v}">${l}</button>`).join("")}</div></div>`;
-        return `<label class="dev-row${changed}" for="${id}"><span class="dev-l">${it.label}</span><input id="${id}" type="range" min="${it.min}" max="${it.max}" step="${it.step ?? 0.05}" value="${val}" data-dev-g="${G.id}" data-dev-k="${it.k}"><output>${devFmt(it, val)}</output></label>`;
-      })
-      .join("");
-    const n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length;
-    return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">${ICO.back}</button></summary><div class="dev-body">${rows}</div></details>`;
-  }).join("");
-  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">X</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
-}
-function devRender() {
-  const p = document.getElementById("devmenu");
-  if (!p) return;
-  const sc = p.querySelector(".dev-scroll")?.scrollTop || 0;
-  (p.innerHTML = devPanelHTML()), (p.querySelector(".dev-scroll").scrollTop = sc);
-}
-function devMsg(t) {
-  const m = document.querySelector("#devmenu .dev-msg");
-  m && ((m.textContent = t), clearTimeout(devMsg.t), (devMsg.t = setTimeout(() => (m.textContent = ""), 2600)));
-}
-function devSet(g, k, x) {
-  (DEV.v[g][k] = x), devSave(), devApply();
-  if (g === "ui" && k === "menue") {
-    const u = globalThis.nachtschrott?.ui;
-    u && u.screen !== "combat" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
-  }
-}
-function devExport() {
-  const txt = JSON.stringify({ nachtschrottDev: 1, ...DEV.v }, null, 1),
-    a = document.createElement("a");
-  (a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" }))), (a.download = "nachtschrott-dev.json"), a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2e3);
-  try {
-    navigator.clipboard?.writeText(txt)?.catch?.(() => {});
-  } catch {}
-  devMsg("Exportiert (Datei + Zwischenablage)");
-}
-function devImportText(txt) {
-  try {
-    const o = JSON.parse(txt);
-    if (!o || typeof o != "object") throw 0;
-    (DEV.v = devSanitize(o)), devSave(), devApply(), devRender(), devMsg("Importiert");
-    return !0;
-  } catch {
-    return devMsg("Import fehlgeschlagen: kein gültiges JSON"), !1;
-  }
-}
-function devImport() {
-  const i = document.createElement("input");
-  (i.type = "file"), (i.accept = "application/json,.json");
-  i.onchange = () => i.files?.[0]?.text().then(devImportText);
-  i.click();
-}
-function devToggle(force) {
-  if (!devIsPC()) return !1;
-  let p = document.getElementById("devmenu");
-  const show = force ?? !p?.classList.contains("open");
-  if (!p) {
-    (p = document.createElement("aside")), (p.id = "devmenu"), p.setAttribute("aria-label", "Dev-Menü"), document.body.append(p);
-    const stop = (e) => {
-      if (e.code === "F1" || e.code === "Backquote" || (e.key === "Escape" && e.type === "keydown")) return;
-      e.stopPropagation();
-    };
-    p.addEventListener("keydown", stop), p.addEventListener("keyup", stop);
-    p.addEventListener("input", (e) => {
-      const t = e.target;
-      if (!t.dataset.devG) return;
-      const G = DEV_SCHEMA.find((G) => G.id === t.dataset.devG),
-        it = G.items.find((i) => i.k === t.dataset.devK),
-        x = Math.round(Number(t.value) * 1e3) / 1e3;
-      devSet(G.id, it.k, x), (t.nextElementSibling.textContent = devFmt(it, x)), t.closest(".dev-row").classList.toggle("dev-changed", x !== it.def);
-    });
-    p.addEventListener("change", (e) => {
-      const g = e.target.dataset?.devG;
-      if (!g) return;
-      const G = DEV_SCHEMA.find((G) => G.id === g),
-        n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length,
-        s = p.querySelector(`[data-dev-group="${g}"] summary`);
-      let c = s.querySelector(".dev-count");
-      n ? (c || ((c = document.createElement("em")), (c.className = "dev-count"), s.insertBefore(c, s.querySelector(".dev-mini"))), (c.textContent = n + " geändert")) : c?.remove();
-    });
-    p.addEventListener("toggle", (e) => {
-      const d = e.target;
-      d.dataset?.devGroup && (d.open ? devOpen.add(d.dataset.devGroup) : devOpen.delete(d.dataset.devGroup));
-    }, !0);
-    p.addEventListener("click", (e) => {
-      const t = e.target.closest("button");
-      if (!t) return;
-      if (t.dataset.devReset) {
-        e.preventDefault();
-        const G = DEV_SCHEMA.find((G) => G.id === t.dataset.devReset);
-        for (const it of G.items) DEV.v[G.id][it.k] = it.def;
-        return devSave(), devApply(), devRender(), devMsg(G.name + " zurückgesetzt");
-      }
-      if (t.dataset.devV) return devSet(t.dataset.devG, t.dataset.devK, t.dataset.devV), devRender();
-      const a = t.dataset.devAct;
-      a === "close" && devToggle(!1);
-      a === "expand" && (DEV_SCHEMA.forEach((G) => devOpen.add(G.id)), devRender());
-      a === "collapse" && (devOpen.clear(), devRender());
-      a === "export" && devExport();
-      a === "import" && devImport();
-      a === "resetAll" && ((DEV.v = devDefaults()), devSave(), devApply(), devRender(), devMsg("Alles auf Standard zurückgesetzt"));
-    });
-    devRender();
-  }
-  show && devRender();
-  p.classList.toggle("open", show), document.body.toggleAttribute("data-dev-open", show);
-  if (show) {
-    // passende Gruppe zum aktuellen Bildschirm aufklappen und zeigen (Hof → Hof-Partikel, Menüs → Menü-Partikel)
-    const scr = globalThis.nachtschrott?.ui?.screen,
-      gid = scr === "home" ? "menuFx" : "";
-    p.querySelectorAll(".dev-group").forEach((d) => d.classList.toggle("dev-here", d.dataset.devGroup === gid));
-    const d = gid && p.querySelector(`[data-dev-group="${gid}"]`);
-    d && ((d.open = !0), devOpen.add(gid), d.scrollIntoView({ block: "start" }));
-  }
-  return show;
-}
 if (typeof window < "u") {
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if ((e.code === "F1" || e.code === "Backquote") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (!devIsPC()) return;
-        e.preventDefault(), e.stopImmediatePropagation(), devToggle();
-      } else if (e.key === "Escape" && document.getElementById("devmenu")?.classList.contains("open") && document.getElementById("devmenu").contains(document.activeElement)) {
-        e.stopImmediatePropagation(), devToggle(!1);
-      }
-    },
-    !0,
-  );
   window.addEventListener("load", () => devApply());
   setTimeout(() => devApply(), 0);
-  globalThis.nachtschrottDev = { DEV, DV, toggle: devToggle, apply: devApply, importText: devImportText, defaults: devDefaults, schema: DEV_SCHEMA, isPC: devIsPC };
 }
-// ===== /t118u Dev-Menü =====
+// ===== /Feste Optik-/Balance-Werte =====
 (function () {
   const A = document.createElement("link").relList;
   if (A && A.supports && A.supports("modulepreload")) return;
@@ -3708,7 +3540,9 @@ class To {
       g = this.ctx.currentTime,
       B = (E, o) => (typeof E == "number" && Number.isFinite(E) ? Math.max(0, Math.min(1, E)) : o);
     const dm = DEV.v.ton;
-    this.out?.gain.setTargetAtTime(A.muteUnfocused && !this.focused ? 0 : B(A.master, 0.65), g, 0.04),
+    // CrazyGames-Stumm: sofort und ohne Ausblenden auf 0 (gilt für alle Busse und später startende Töne)
+    PLAT.muted && this.out && (this.out.gain.cancelScheduledValues(g), this.out.gain.setValueAtTime(0, g));
+    PLAT.muted || this.out?.gain.setTargetAtTime(A.muteUnfocused && !this.focused ? 0 : B(A.master, 0.65), g, 0.04),
       this.uiBus?.gain.setTargetAtTime(B(A.uiVolume, 0.65) * dm.menue, g, 0.04),
       this.sfxBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * dm.effekte, g, 0.04),
       this.ambBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * 0.55 * dm.ambiente, g, 0.1),
@@ -7739,18 +7573,6 @@ class mi {
         style: "difficulty",
       });
     return o.length;
-  }
-  spawnStress(A = 400) {
-    for (let g = 0; g < A; g++) {
-      const B = p(0, Math.PI * 2),
-        E = p(100, 850);
-      this.spawn(
-        g % 8,
-        V(this.player.x + Math.cos(B) * E, -ARX + 10, ARX - 10),
-        V(this.player.y + Math.sin(B) * E, -ARY + 10, ARY - 10),
-        !0,
-      );
-    }
   }
   closest(A, g, B, E) {
     let o,
@@ -12998,19 +12820,8 @@ class FC {
         (i.globalAlpha = 1)))
     );
     // Keine Ereignis-Banner mehr während der Runde (Wunsch des Spielers)
-    I.debug &&
-      (Q.rect(14, this.h - 117, 276, 102, 8, "#121923ed", "#7b8da16b", 1),
-      (i.font = "11px monospace"),
-      (i.textAlign = "left"),
-      (i.fillStyle = "#d6e4f8"),
-      [
-        `F3 · ${Math.round(this.fps)} FPS / ${this.frameMs.toFixed(2)} ms JS`,
-        `Gegner ${I.enemies.count}  Geschosse ${I.projectiles.count}`,
-        `Partikel ${I.particles.count}  Motten ${I.companions.length}`,
-        `F4: +400 | F6: Testschutz ${I.god ? "AN" : "AUS"}`,
-        `Qualität ${I.save.data.settings.quality} | ${this.dpr.toFixed(2)}×`,
-      ].forEach((l, w) => i.fillText(l, 25, this.h - 97 + w * 17))),
-      (this.frameMs = performance.now() - o);
+    // (Diagnose-Anzeige für den Release entfernt)
+    (this.frameMs = performance.now() - o);
   }
   menuBackdrop(A, g) {
     const B = `${this.w}x${this.h}:${Math.round(A)}:${Math.round(g)}`;
@@ -16589,15 +16400,6 @@ window.addEventListener("keydown", (e) => {
         eA.write(),
         O.render(),
         O.toast(eA.data.settings.manual ? "Manuelles Zielen aktiv" : "Automatisches Zielen aktiv")),
-      e.code === "F3" && (e.preventDefault(), (K.debug = !K.debug)),
-      e.code === "F4" &&
-        (e.preventDefault(),
-        v() && ((K.testRun = !0), K.spawnStress(), O.toast("Diagnose: 400 Gegner erzeugt"))),
-      e.code === "F6" &&
-        (e.preventDefault(),
-        (K.god = !K.god),
-        (K.testRun = !0),
-        O.toast("Testschutz " + (K.god ? "an" : "aus"))),
       !v())
     ) {
       const A = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -28731,52 +28533,6 @@ html body[data-ns][data-motion="reduced"]:is([data-screen="settings"],[data-scre
 @keyframes nx-rise { from { opacity: 0.35; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 @keyframes nx-hazard { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes nx-seal { from { scale: 0.3; rotate: -25deg; opacity: 0; } to { scale: 1; rotate: 0deg; opacity: 1; } }
-/* ===== t118u: Dev-Menü (nur PC) im Noir-Kreide-Stil ===== */
-#devmenu { position: fixed; top: 12px; right: 12px; bottom: 12px; width: 392px; z-index: 9000; display: none; flex-direction: column; box-sizing: border-box; color: #efe6d2; font: 500 13px/1.3 Figtree, Sora, sans-serif; background: radial-gradient(120% 60% at 70% 0%, rgba(255, 170, 90, 0.08), transparent 60%), linear-gradient(180deg, rgba(22, 21, 20, 0.97), rgba(12, 11, 11, 0.97)); border: 1px solid rgba(239, 230, 210, 0.16); border-radius: 6px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.6); overflow: hidden; }
-#devmenu.open { display: flex; animation: dev-in 0.18s ease-out; }
-@keyframes dev-in { from { opacity: 0; translate: 16px 0; } }
-#devmenu * { box-sizing: border-box; }
-#devmenu .dev-head { position: relative; padding: 14px 16px 12px; border-bottom: 1px dashed rgba(239, 230, 210, 0.16); }
-#devmenu .dev-head small { display: block; color: #ff8a2a; font: 800 10.5px/1 "Barlow Condensed", Figtree, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
-#devmenu .dev-head h2 { margin: 4px 0 6px; font: 900 30px/0.95 "Barlow Condensed", Figtree, sans-serif; letter-spacing: 0.01em; text-transform: uppercase; color: #f3e9d4; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
-#devmenu .dev-hazard { display: block; width: 74px; height: 5px; background: repeating-linear-gradient(-45deg, #ff7a1a 0 7px, transparent 7px 12px); }
-#devmenu .dev-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; }
-#devmenu button { cursor: pointer; color: #efe6d2; font: 700 12px/1 Figtree, sans-serif; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(239, 230, 210, 0.2); border-radius: 4px; padding: 7px 9px; }
-#devmenu button:hover { border-color: #ff8a2a; color: #fff; }
-#devmenu button:focus-visible, #devmenu input:focus-visible, #devmenu summary:focus-visible { outline: 2px solid #ffb35a; outline-offset: 2px; }
-#devmenu .dev-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.5); }
-#devmenu .dev-tools .dev-warn { margin-left: auto; color: #ff8f80; border-color: rgba(255, 90, 70, 0.35); }
-#devmenu .dev-scroll { flex: 1; overflow: auto; padding: 6px 10px 12px; scrollbar-width: thin; scrollbar-color: #5a4a3a transparent; }
-#devmenu .dev-group { margin: 6px 0; border: 1px solid rgba(239, 230, 210, 0.1); border-radius: 5px; background: rgba(255, 255, 255, 0.02); }
-#devmenu .dev-group.dev-here > summary small::after { content: " · hier sichtbar"; color: #ffb35a; }
-#devmenu .dev-group[open] { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 138, 42, 0.28); }
-#devmenu summary { list-style: none; display: grid; grid-template-columns: 14px 1fr auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 9px 10px; cursor: pointer; user-select: none; }
-#devmenu summary::-webkit-details-marker { display: none; }
-#devmenu summary::before { content: "▸"; grid-row: 1 / 3; color: #ff8a2a; transition: rotate 0.15s; }
-#devmenu details[open] > summary::before { rotate: 90deg; }
-#devmenu summary b { font: 800 15px/1.1 "Barlow Condensed", Figtree, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #f3e9d4; }
-#devmenu summary small { grid-column: 2; color: rgba(239, 230, 210, 0.5); font-size: 11px; }
-#devmenu summary .dev-count { grid-column: 3; grid-row: 1 / 3; font: 700 10.5px/1 Figtree, sans-serif; font-style: normal; color: #ffb35a; background: rgba(255, 122, 26, 0.12); border-radius: 10px; padding: 4px 7px; }
-#devmenu summary .dev-mini { grid-column: 4; grid-row: 1 / 3; width: 30px; height: 30px; padding: 0; font-size: 15px; }
-#devmenu .dev-body { padding: 2px 12px 10px 32px; }
-#devmenu .dev-row { display: grid; grid-template-columns: 1fr 128px 62px; align-items: center; gap: 8px; min-height: 32px; border-top: 1px dashed rgba(239, 230, 210, 0.08); }
-#devmenu .dev-row:first-child { border-top: 0; }
-#devmenu .dev-row .dev-l { color: rgba(239, 230, 210, 0.86); }
-#devmenu .dev-row.dev-changed .dev-l { color: #ffcf9a; }
-#devmenu .dev-row.dev-changed .dev-l::after { content: " •"; color: #ff8a2a; }
-#devmenu .dev-row output { text-align: right; font: 800 13px/1 "Barlow Condensed", Figtree, sans-serif; color: #ff9a3c; font-variant-numeric: tabular-nums; }
-#devmenu input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; cursor: pointer; }
-#devmenu input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #6b5b4a, #3a332c); }
-#devmenu input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: #4a3f35; }
-#devmenu input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #ff7a1a; border: 2px solid #1a1512; box-shadow: 0 0 0 1px #ffb35a; }
-#devmenu input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #ff7a1a; border: 2px solid #1a1512; }
-#devmenu .dev-choice { grid-template-columns: 1fr; gap: 6px; padding: 6px 0 8px; }
-#devmenu .dev-seg { display: flex; flex-wrap: wrap; gap: 4px; }
-#devmenu .dev-seg button { padding: 6px 8px; font-size: 11.5px; }
-#devmenu .dev-seg button.on { background: rgba(255, 122, 26, 0.18); border-color: #ff7a1a; color: #ffd2a4; }
-#devmenu .dev-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 16px; font-size: 10.5px; color: rgba(239, 230, 210, 0.45); border-top: 1px dashed rgba(239, 230, 210, 0.14); }
-#devmenu .dev-msg { color: #ffb35a; }
-@media (hover: none) and (pointer: coarse) { #devmenu { display: none !important; } }
 #devfx-grain { position: fixed; inset: -40px; z-index: 8990; pointer-events: none; mix-blend-mode: overlay; background-size: 160px 160px; animation: dev-grain 0.5s steps(4) infinite; }
 @keyframes dev-grain { 0% { translate: 0 0; } 25% { translate: -23px 11px; } 50% { translate: 17px -19px; } 75% { translate: -9px -31px; } }
 html[data-dev-ink] body[data-ns] #ui:not(#_):not(#__)::after, html[data-dev-ink] body #ui:not(#_):not(#__) .nh .nh-ink { filter: opacity(var(--dev-ink, 1)); }

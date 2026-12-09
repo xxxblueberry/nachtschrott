@@ -1,6 +1,5 @@
-// ===== t118u: Dev-Menü (nur PC, F1 oder ^/`) – Optik-Regler mit Live-Vorschau, gespeichert in localStorage =====
+// ===== Feste Optik-/Balance-Werte (früher per Dev-Menü einstellbar; Menü für den Release entfernt) =====
 const NS_SAVE = "nachtschrott-v1";
-const NS_DEV = "nachtschrott-dev-v1";
 // ===== CrazyGames-SDK v3 + Speicher-Adapter =====
 // Läuft das Spiel in einem iframe (z. B. auf CrazyGames) oder mit ?cg=1, wird das SDK geladen.
 // Speichern über SDK.data (gleiche API wie localStorage), sonst localStorage. Ohne SDK läuft alles wie bisher.
@@ -62,6 +61,16 @@ const PLAT = {
       try {
         this.device = S.user?.systemInfo?.device?.type || "";
       } catch {}
+      // CrazyGames-Stummschaltung (muteAudio) hat Vorrang vor den Lautstärken im Spiel
+      try {
+        this.muted = !!S.game?.settings?.muteAudio;
+        S.game?.addSettingsChangeListener?.((st) => {
+          this.muted = !!st?.muteAudio;
+          try {
+            globalThis.nachtschrott?.game?.audio?.update?.();
+          } catch {}
+        });
+      } catch {}
       const D = S.data;
       if (D && typeof D.getItem == "function") {
         this.store = {
@@ -87,6 +96,7 @@ const PLAT = {
     if (this.device === "desktop") return !1;
     return typeof matchMedia == "function" && matchMedia("(pointer:coarse)").matches;
   },
+  muted: !1,
   playing: !1,
   setPlaying(on) {
     if (on === this.playing) return;
@@ -102,9 +112,7 @@ const PLAT = {
   },
 };
 const PLAT_READY = PLAT.init();
-const DEV_KEY = NS_DEV,
-  DEV_PCT = (v) => Math.round(v * 100) + " %",
-  DEV_SCHEMA = [
+const DEV_SCHEMA = [
     { id: "menuFx", name: "Partikel · Hauptmenü", hint: "Glut und Staub im Lichtkegel des Menüs", items: [
       { k: "typ", label: "Art", opts: [["glut-staub", "Glut + Staub"], ["glut", "Nur Glut"], ["staub", "Nur Staub"], ["asche", "Asche"], ["aus", "Aus"]], def: "glut-staub" },
       { k: "menge", label: "Menge", min: 0, max: 3, def: 0.45 },
@@ -198,37 +206,13 @@ function devDefaults() {
   }
   return o;
 }
-function devSanitize(src) {
-  const o = devDefaults(),
-    s = src && typeof src == "object" ? src : {};
-  for (const g of DEV_SCHEMA)
-    for (const it of g.items) {
-      const x = s[g.id]?.[it.k];
-      if (it.opts) it.opts.some(([v]) => v === x) && (o[g.id][it.k] = x);
-      else typeof x == "number" && Number.isFinite(x) && (o[g.id][it.k] = Math.min(it.max, Math.max(it.min, x)));
-    }
-  return o;
-}
+// Immer die Standardwerte: keine gespeicherten oder von außen änderbaren Werte mehr.
+DEV.v = devDefaults();
+for (const g in DEV.v) Object.freeze(DEV.v[g]);
+Object.freeze(DEV.v), Object.freeze(DEV);
 try {
-  // t126u: Rand-Texturen + Vignette standardmäßig nur noch 10 %. Alte Speicherstände mit dem alten Standard (1) übernehmen den neuen.
-  const raw = JSON.parse(localStorage.getItem(DEV_KEY) || "{}");
-  raw && !(raw._v >= 2) && (raw.noir?.tinte === 1 && delete raw.noir.tinte, raw.bild?.vignette === 1 && delete raw.bild.vignette);
-  // t129u: Hauptmenü ruhiger – alte Partikel-/Flacker-Standardwerte (1) übernehmen die neuen.
-  raw && !(raw._v >= 3) && (["menge", "groesse", "deckkraft", "tempo", "drift"].forEach((k) => raw.menuFx?.[k] === 1 && delete raw.menuFx[k]), raw.licht?.flackern === 1 && delete raw.licht.flackern);
-  // t156: Hit-Stop-Zeitlupe 0.05 (fast Standbild) wirkte als Ruckeln – alter Standard übernimmt den neuen (0.3).
-  raw && !(raw._v >= 4) && raw.saft?.stopzeit === 0.05 && delete raw.saft.stopzeit;
-  if (raw && !(raw._v >= 5)) {
-    if (raw.balance?.elitelp === 2.75) delete raw.balance.elitelp;
-    if (raw.balance?.bosslp === 3) delete raw.balance.bosslp;
-  }
-  if (raw && !(raw._v >= 6)) {
-    if (raw.balance?.elitelp === 1.5) delete raw.balance.elitelp;
-    if (raw.balance?.bosslp === 1.4) delete raw.balance.bosslp;
-  }
-  DEV.v = devSanitize(raw);
-} catch {
-  DEV.v = devDefaults();
-}
+  localStorage.removeItem("nachtschrott-dev-v1"); // alte Dev-Menü-Werte aufräumen
+} catch {}
 function DV(g, k) {
   return DEV.v[g]?.[k];
 }
@@ -309,163 +293,11 @@ function devAnimRate() {
   if (r !== 1) (devAnimTimer = setInterval(() => set(r), 120)), set(r);
   else set(1);
 }
-function devSave() {
-  try {
-    localStorage.setItem(DEV_KEY, JSON.stringify({ ...DEV.v, _v: 6 }));
-  } catch {}
-}
-function devIsPC() {
-  if (typeof matchMedia != "function") return !1;
-  const touchOnly = PLAT.isTouch();
-  return !touchOnly && !globalThis.nachtschrott?.game?.mobile && innerWidth >= 900;
-}
-function devFmt(it, x) {
-  if (it.fmt === "temp") return x < 0.47 ? "kalt " + Math.round((0.5 - x) * 200) : x > 0.53 ? "warm " + Math.round((x - 0.5) * 200) : "neutral";
-  return DEV_PCT(x);
-}
-const devOpen = new Set(["menuFx"]);
-function devPanelHTML() {
-  const g = DEV_SCHEMA.map((G) => {
-    const rows = G.items
-      .map((it) => {
-        const val = DEV.v[G.id][it.k],
-          id = `dev-${G.id}-${it.k}`,
-          changed = val !== it.def ? " dev-changed" : "";
-        if (it.opts)
-          return `<div class="dev-row dev-choice${changed}"><span class="dev-l">${it.label}</span><div class="dev-seg" role="radiogroup" aria-label="${it.label}">${it.opts.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === val}" class="${v === val ? "on" : ""}" data-dev-g="${G.id}" data-dev-k="${it.k}" data-dev-v="${v}">${l}</button>`).join("")}</div></div>`;
-        return `<label class="dev-row${changed}" for="${id}"><span class="dev-l">${it.label}</span><input id="${id}" type="range" min="${it.min}" max="${it.max}" step="${it.step ?? 0.05}" value="${val}" data-dev-g="${G.id}" data-dev-k="${it.k}"><output>${devFmt(it, val)}</output></label>`;
-      })
-      .join("");
-    const n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length;
-    return `<details class="dev-group" data-dev-group="${G.id}"${devOpen.has(G.id) ? " open" : ""}><summary><b>${G.name}</b><small>${G.hint}</small>${n ? `<em class="dev-count">${n} geändert</em>` : ""}<button type="button" class="dev-mini" data-dev-reset="${G.id}" title="Gruppe zurücksetzen">${ICO.back}</button></summary><div class="dev-body">${rows}</div></details>`;
-  }).join("");
-  return `<div class="dev-head"><small>Scrap Buddies / nur PC · F1 oder ^</small><h2>Dev-Menü</h2><i class="dev-hazard"></i><button type="button" class="dev-x" data-dev-act="close" aria-label="Schließen">X</button></div><div class="dev-tools"><button type="button" data-dev-act="expand">Alle auf</button><button type="button" data-dev-act="collapse">Alle zu</button><button type="button" data-dev-act="export">Export</button><button type="button" data-dev-act="import">Import</button><button type="button" class="dev-warn" data-dev-act="resetAll">Alles zurücksetzen</button></div><div class="dev-scroll">${g}</div><div class="dev-foot"><span class="dev-msg" role="status"></span><span>Wird sofort gespeichert · gilt nur auf diesem PC</span></div>`;
-}
-function devRender() {
-  const p = document.getElementById("devmenu");
-  if (!p) return;
-  const sc = p.querySelector(".dev-scroll")?.scrollTop || 0;
-  (p.innerHTML = devPanelHTML()), (p.querySelector(".dev-scroll").scrollTop = sc);
-}
-function devMsg(t) {
-  const m = document.querySelector("#devmenu .dev-msg");
-  m && ((m.textContent = t), clearTimeout(devMsg.t), (devMsg.t = setTimeout(() => (m.textContent = ""), 2600)));
-}
-function devSet(g, k, x) {
-  (DEV.v[g][k] = x), devSave(), devApply();
-  if (g === "ui" && k === "menue") {
-    const u = globalThis.nachtschrott?.ui;
-    u && u.screen !== "combat" && (clearTimeout(devSet.t), (devSet.t = setTimeout(() => u.render(), 120)));
-  }
-}
-function devExport() {
-  const txt = JSON.stringify({ nachtschrottDev: 1, ...DEV.v }, null, 1),
-    a = document.createElement("a");
-  (a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" }))), (a.download = "nachtschrott-dev.json"), a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2e3);
-  try {
-    navigator.clipboard?.writeText(txt)?.catch?.(() => {});
-  } catch {}
-  devMsg("Exportiert (Datei + Zwischenablage)");
-}
-function devImportText(txt) {
-  try {
-    const o = JSON.parse(txt);
-    if (!o || typeof o != "object") throw 0;
-    (DEV.v = devSanitize(o)), devSave(), devApply(), devRender(), devMsg("Importiert");
-    return !0;
-  } catch {
-    return devMsg("Import fehlgeschlagen: kein gültiges JSON"), !1;
-  }
-}
-function devImport() {
-  const i = document.createElement("input");
-  (i.type = "file"), (i.accept = "application/json,.json");
-  i.onchange = () => i.files?.[0]?.text().then(devImportText);
-  i.click();
-}
-function devToggle(force) {
-  if (!devIsPC()) return !1;
-  let p = document.getElementById("devmenu");
-  const show = force ?? !p?.classList.contains("open");
-  if (!p) {
-    (p = document.createElement("aside")), (p.id = "devmenu"), p.setAttribute("aria-label", "Dev-Menü"), document.body.append(p);
-    const stop = (e) => {
-      if (e.code === "F1" || e.code === "Backquote" || (e.key === "Escape" && e.type === "keydown")) return;
-      e.stopPropagation();
-    };
-    p.addEventListener("keydown", stop), p.addEventListener("keyup", stop);
-    p.addEventListener("input", (e) => {
-      const t = e.target;
-      if (!t.dataset.devG) return;
-      const G = DEV_SCHEMA.find((G) => G.id === t.dataset.devG),
-        it = G.items.find((i) => i.k === t.dataset.devK),
-        x = Math.round(Number(t.value) * 1e3) / 1e3;
-      devSet(G.id, it.k, x), (t.nextElementSibling.textContent = devFmt(it, x)), t.closest(".dev-row").classList.toggle("dev-changed", x !== it.def);
-    });
-    p.addEventListener("change", (e) => {
-      const g = e.target.dataset?.devG;
-      if (!g) return;
-      const G = DEV_SCHEMA.find((G) => G.id === g),
-        n = G.items.filter((it) => DEV.v[G.id][it.k] !== it.def).length,
-        s = p.querySelector(`[data-dev-group="${g}"] summary`);
-      let c = s.querySelector(".dev-count");
-      n ? (c || ((c = document.createElement("em")), (c.className = "dev-count"), s.insertBefore(c, s.querySelector(".dev-mini"))), (c.textContent = n + " geändert")) : c?.remove();
-    });
-    p.addEventListener("toggle", (e) => {
-      const d = e.target;
-      d.dataset?.devGroup && (d.open ? devOpen.add(d.dataset.devGroup) : devOpen.delete(d.dataset.devGroup));
-    }, !0);
-    p.addEventListener("click", (e) => {
-      const t = e.target.closest("button");
-      if (!t) return;
-      if (t.dataset.devReset) {
-        e.preventDefault();
-        const G = DEV_SCHEMA.find((G) => G.id === t.dataset.devReset);
-        for (const it of G.items) DEV.v[G.id][it.k] = it.def;
-        return devSave(), devApply(), devRender(), devMsg(G.name + " zurückgesetzt");
-      }
-      if (t.dataset.devV) return devSet(t.dataset.devG, t.dataset.devK, t.dataset.devV), devRender();
-      const a = t.dataset.devAct;
-      a === "close" && devToggle(!1);
-      a === "expand" && (DEV_SCHEMA.forEach((G) => devOpen.add(G.id)), devRender());
-      a === "collapse" && (devOpen.clear(), devRender());
-      a === "export" && devExport();
-      a === "import" && devImport();
-      a === "resetAll" && ((DEV.v = devDefaults()), devSave(), devApply(), devRender(), devMsg("Alles auf Standard zurückgesetzt"));
-    });
-    devRender();
-  }
-  show && devRender();
-  p.classList.toggle("open", show), document.body.toggleAttribute("data-dev-open", show);
-  if (show) {
-    // passende Gruppe zum aktuellen Bildschirm aufklappen und zeigen (Hof → Hof-Partikel, Menüs → Menü-Partikel)
-    const scr = globalThis.nachtschrott?.ui?.screen,
-      gid = scr === "home" ? "menuFx" : "";
-    p.querySelectorAll(".dev-group").forEach((d) => d.classList.toggle("dev-here", d.dataset.devGroup === gid));
-    const d = gid && p.querySelector(`[data-dev-group="${gid}"]`);
-    d && ((d.open = !0), devOpen.add(gid), d.scrollIntoView({ block: "start" }));
-  }
-  return show;
-}
 if (typeof window < "u") {
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if ((e.code === "F1" || e.code === "Backquote") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (!devIsPC()) return;
-        e.preventDefault(), e.stopImmediatePropagation(), devToggle();
-      } else if (e.key === "Escape" && document.getElementById("devmenu")?.classList.contains("open") && document.getElementById("devmenu").contains(document.activeElement)) {
-        e.stopImmediatePropagation(), devToggle(!1);
-      }
-    },
-    !0,
-  );
   window.addEventListener("load", () => devApply());
   setTimeout(() => devApply(), 0);
-  globalThis.nachtschrottDev = { DEV, DV, toggle: devToggle, apply: devApply, importText: devImportText, defaults: devDefaults, schema: DEV_SCHEMA, isPC: devIsPC };
 }
-// ===== /t118u Dev-Menü =====
+// ===== /Feste Optik-/Balance-Werte =====
 (function () {
   const A = document.createElement("link").relList;
   if (A && A.supports && A.supports("modulepreload")) return;
@@ -3708,7 +3540,9 @@ class To {
       g = this.ctx.currentTime,
       B = (E, o) => (typeof E == "number" && Number.isFinite(E) ? Math.max(0, Math.min(1, E)) : o);
     const dm = DEV.v.ton;
-    this.out?.gain.setTargetAtTime(A.muteUnfocused && !this.focused ? 0 : B(A.master, 0.65), g, 0.04),
+    // CrazyGames-Stumm: sofort und ohne Ausblenden auf 0 (gilt für alle Busse und später startende Töne)
+    PLAT.muted && this.out && (this.out.gain.cancelScheduledValues(g), this.out.gain.setValueAtTime(0, g));
+    PLAT.muted || this.out?.gain.setTargetAtTime(A.muteUnfocused && !this.focused ? 0 : B(A.master, 0.65), g, 0.04),
       this.uiBus?.gain.setTargetAtTime(B(A.uiVolume, 0.65) * dm.menue, g, 0.04),
       this.sfxBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * dm.effekte, g, 0.04),
       this.ambBus?.gain.setTargetAtTime(B(A.sfx, 0.7) * 0.55 * dm.ambiente, g, 0.1),
@@ -7739,18 +7573,6 @@ class mi {
         style: "difficulty",
       });
     return o.length;
-  }
-  spawnStress(A = 400) {
-    for (let g = 0; g < A; g++) {
-      const B = p(0, Math.PI * 2),
-        E = p(100, 850);
-      this.spawn(
-        g % 8,
-        V(this.player.x + Math.cos(B) * E, -ARX + 10, ARX - 10),
-        V(this.player.y + Math.sin(B) * E, -ARY + 10, ARY - 10),
-        !0,
-      );
-    }
   }
   closest(A, g, B, E) {
     let o,
@@ -12998,19 +12820,8 @@ class FC {
         (i.globalAlpha = 1)))
     );
     // Keine Ereignis-Banner mehr während der Runde (Wunsch des Spielers)
-    I.debug &&
-      (Q.rect(14, this.h - 117, 276, 102, 8, "#121923ed", "#7b8da16b", 1),
-      (i.font = "11px monospace"),
-      (i.textAlign = "left"),
-      (i.fillStyle = "#d6e4f8"),
-      [
-        `F3 · ${Math.round(this.fps)} FPS / ${this.frameMs.toFixed(2)} ms JS`,
-        `Gegner ${I.enemies.count}  Geschosse ${I.projectiles.count}`,
-        `Partikel ${I.particles.count}  Motten ${I.companions.length}`,
-        `F4: +400 | F6: Testschutz ${I.god ? "AN" : "AUS"}`,
-        `Qualität ${I.save.data.settings.quality} | ${this.dpr.toFixed(2)}×`,
-      ].forEach((l, w) => i.fillText(l, 25, this.h - 97 + w * 17))),
-      (this.frameMs = performance.now() - o);
+    // (Diagnose-Anzeige für den Release entfernt)
+    (this.frameMs = performance.now() - o);
   }
   menuBackdrop(A, g) {
     const B = `${this.w}x${this.h}:${Math.round(A)}:${Math.round(g)}`;
@@ -15282,15 +15093,6 @@ window.addEventListener("keydown", (e) => {
         eA.write(),
         O.render(),
         O.toast(eA.data.settings.manual ? "Manuelles Zielen aktiv" : "Automatisches Zielen aktiv")),
-      e.code === "F3" && (e.preventDefault(), (K.debug = !K.debug)),
-      e.code === "F4" &&
-        (e.preventDefault(),
-        v() && ((K.testRun = !0), K.spawnStress(), O.toast("Diagnose: 400 Gegner erzeugt"))),
-      e.code === "F6" &&
-        (e.preventDefault(),
-        (K.god = !K.god),
-        (K.testRun = !0),
-        O.toast("Testschutz " + (K.god ? "an" : "aus"))),
       !v())
     ) {
       const A = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };

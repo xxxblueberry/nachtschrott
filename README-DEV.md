@@ -32,6 +32,9 @@ im Code verwenden.
   `?cg` / `?useLocalSdk` geöffnet wird (Zeitlimit 6 s, danach normal ohne SDK).
 - `PLAT.store` speichert über `SDK.data`, sonst `localStorage`; ein vorhandener `NS_SAVE` wird einmalig übernommen.
 - `gameplayStart/Stop` nur im echten Kampf (nicht in Menüs, Pause, Werkstatt oder im Hintergrund), `loadingStop` nach dem Laden.
+- `SDK.game.settings.muteAudio` (beim Start und über `addSettingsChangeListener`) setzt die Gesamtlautstärke auf 0;
+  das hat Vorrang vor den Lautstärke-Reglern im Spiel. Ohne SDK ändert sich nichts.
+- Kein Dev-Menü und keine Debug-Tasten (F1/^, F3, F4, F6) mehr; Optik- und Balance-Werte sind fest (`DEV_SCHEMA`-Standardwerte).
 - Gerätetyp kommt aus `SDK.user.systemInfo`. Keine Werbung, keine Vollbild-Knöpfe, keine Beenden-Seite.
 - Service Worker und Manifest werden im iframe bzw. mit SDK nicht registriert.
 
